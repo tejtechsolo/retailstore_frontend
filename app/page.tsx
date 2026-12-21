@@ -1,1 +1,1145 @@
-export default function Home(){return <main><header><strong>Stock & Snack</strong><span>Wholesale management</span></header><section><p className="eyebrow">BUSINESS WORKSPACE</p><h1>Manage your wholesale business.</h1><p>Catalog, inventory and billing in one workspace.</p><p role="status">Development preview — business operations are not enabled yet.</p><div className="modules">{['Products','Inventory','Bulk imports','Billing','Staff','Reports'].map(name=><article key={name}><h2>{name}</h2><p>Coming in the next implementation stage.</p></article>)}</div></section></main>}
+"use client";
+import { useEffect, useState } from "react";
+import { ShoppingBag, Store, Search, Package, ShieldCheck } from "lucide-react";
+import {
+  Row,
+  api,
+  price,
+  columns,
+  fields,
+  values,
+  row,
+  download,
+  parse,
+} from "./data";
+const form = (e: React.FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  return Object.fromEntries(new FormData(e.currentTarget)) as Row;
+};
+function Input({
+  label,
+  name,
+  value = "",
+  type = "text",
+  optional = false,
+}: any) {
+  return (
+    <label>
+      {label}
+      <input
+        name={name}
+        defaultValue={value}
+        type={type}
+        min={type === "number" ? 0 : undefined}
+        step={type === "number" ? "any" : undefined}
+        required={!optional}
+      />
+    </label>
+  );
+}
+function Photo({ p }: { p: Row }) {
+  return p.image ? (
+    <img src={p.image} alt="" referrerPolicy="no-referrer" />
+  ) : (
+    <div className="photo">
+      <Package size={46} />
+      <b>{p.brand || p.category}</b>
+    </div>
+  );
+}
+export default function Home() {
+  const [data, set] = useState<Row>({ products: [] }),
+    [admin, A] = useState(false),
+    [tab, T] = useState("Products"),
+    [q, Q] = useState(""),
+    [cat, C] = useState(""),
+    [error, E] = useState(""),
+    [busy, B] = useState(false),
+    [edit, D] = useState<Row | null>(null),
+    [login, L] = useState<Row>({}),
+    [cart, K] = useState<Row>({}),
+    [receipt, R] = useState<Row>(),
+    [preview, P] = useState<Row>(),
+    [invoice, I] = useState<Row>(),
+    [mode, M] = useState("create"),
+    [id, U] = useState("");
+  const products: Row[] = data.products,
+    entries: Row[] = data.entries || [],
+    orders = entries
+      .filter((x) => x.kind === "order")
+      .map((x) => ({ ...x.data, id: x._id })),
+    suppliers = entries.filter((x) => x.kind === "supplier");
+  const root = data.role === "super_admin",
+    manager = root || data.role === "tenant_admin",
+    staff = data.role === "employee";
+  const tabs = staff
+    ? ["Inventory", "Movements"]
+    : [
+        "Dashboard",
+        ...(manager ? ["Products", "Import", "Audit"] : []),
+        "Inventory",
+        "Movements",
+        "Suppliers",
+        "Purchases",
+        "Orders",
+        "Customers",
+        "Reports",
+        ...(root ? ["Staff", "Settings"] : []),
+      ];
+  async function run(fn: () => Promise<any>) {
+    if (busy) return;
+    B(true);
+    E("");
+    try {
+      await fn();
+    } catch (e) {
+      const msg = (e as Error).message;
+      E(msg);
+      if (msg === "Sign in required") {
+        set({ products: [] });
+        L({});
+        I(undefined);
+        D(null);
+        P(undefined);
+      }
+    } finally {
+      B(false);
+    }
+  }
+  function go(t: string) {
+    T(t);
+    D(null);
+    P(undefined);
+    Q("");
+    C("");
+    I(undefined);
+    E("");
+  }
+  async function load(internal: boolean) {
+    let d = await api(internal ? "workspace" : "catalog");
+    set(d);
+    if (d.role === "employee") T("Inventory");
+    else if (d.role === "manager" && tab === "Products") T("Dashboard");
+  }
+  useEffect(() => {
+    const open = () => {
+      const a = location.hash === "#admin";
+      A(a);
+      go(a ? "Dashboard" : "Shop");
+      set({ products: [] });
+      L({});
+      run(() => load(a));
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    U(crypto.randomUUID());
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
+  async function save(path: string, b: Row) {
+    if (path === "business" && b.id)
+      b.version = entries.find((x) => x._id === b.id)?.updatedAt;
+    const d = await api(path, b);
+    if (d.errors?.length)
+      throw Error(
+        d.errors.map((x: Row) => "Row " + x.row + " " + x.error).join(" · "),
+      );
+    D(null);
+    P(undefined);
+    await load(true);
+    E("Saved");
+  }
+  const versions = Object.fromEntries(
+    products.map((p) => [p.sku, p.updatedAt]),
+  );
+  const filtered = products.filter(
+    (p) =>
+      (!cat || cat === p.category) &&
+      [p.name, p.brand, p.category, p.sku]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+  );
+  const lines = products.flatMap((p) => {
+    const { cases = 0, pieces = 0 } = cart[p.sku] || {};
+    return cases || pieces
+      ? [
+          {
+            sku: p.sku,
+            cases,
+            pieces,
+            amount:
+              cases * (cases >= p.bulkCases ? p.wholesalePaise : p.casePaise) +
+              pieces * p.retailPaise,
+          },
+        ]
+      : [];
+  });
+  const total = lines.reduce((s, l) => s + l.amount, 0);
+  const tax = lines.reduce(
+    (s, l) =>
+      s +
+      Math.round((l.amount * products.find((p) => p.sku === l.sku)?.gst) / 100),
+    0,
+  );
+  const search = (
+    <div className="search">
+      <Search size={18} />
+      <input
+        aria-label="Search catalog"
+        placeholder="Search by name, SKU or brand"
+        value={q}
+        onChange={(e) => Q(e.target.value)}
+      />
+      <select
+        aria-label="Category"
+        value={cat}
+        onChange={(e) => C(e.target.value)}
+      >
+        <option value="">All categories</option>
+        {[...new Set(products.map((p) => p.category))].map((c) => (
+          <option key={c}>{c}</option>
+        ))}
+      </select>
+    </div>
+  );
+  const feedback = error && <p role="alert">{error}</p>;
+  const status = (x: Row, s: string) => (
+    <button
+      key={s}
+      onClick={() =>
+        confirm("Mark as " + s + "?") &&
+        run(() => save("business", { id: x.id, status: s }))
+      }
+    >
+      {s}
+    </button>
+  );
+  const active = orders.filter(
+      (x) => !["Cancelled", "Returned"].includes(x.status),
+    ),
+    sum = (k: string) => active.reduce((a, x) => a + x[k], 0);
+  return (
+    <>
+      <header>
+        <a href="#shop">
+          <Store />
+          Stock & Snack
+        </a>
+        <nav>
+          <a href={admin ? "#shop" : "#admin"}>{admin ? "Shop" : "Staff"}</a>
+          {!admin ? (
+            <button onClick={() => go(tab === "Cart" ? "Shop" : "Cart")}>
+              <ShoppingBag size={17} />{" "}
+              {tab === "Cart" ? "Shop" : "Cart · " + lines.length}
+            </button>
+          ) : (
+            data.role && (
+              <button
+                onClick={() =>
+                  run(async () => {
+                    await api("logout", {});
+                    location.reload();
+                  })
+                }
+              >
+                Sign out
+              </button>
+            )
+          )}
+        </nav>
+      </header>
+      <main className={admin && data.role ? "layout" : ""}>
+        {admin && data.role && (
+          <aside>
+            <b>{data.name}</b>
+            <small>{data.role.replace("_", " ")}</small>
+            <select
+              aria-label="Section"
+              value={tab}
+              onChange={(e) => go(e.target.value)}
+            >
+              {tabs.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+            {tabs.map((t) => (
+              <button
+                key={t}
+                className={t === tab ? "active" : ""}
+                onClick={() => go(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </aside>
+        )}
+        <section aria-busy={busy}>
+          {feedback}
+          {admin && !data.role ? (
+            <form
+              className="login card"
+              onSubmit={(e) => {
+                const b = form(e);
+                run(async () => {
+                  const d = await api("login", b);
+                  if (d.ok) {
+                    L({});
+                    await load(true);
+                  } else L({ ...d, hasMail: !!b.mailCode });
+                });
+              }}
+            >
+              <ShieldCheck />
+              <h1>Staff sign-in</h1>
+              <Input label="Registered name" name="name" />
+              <Input label="Work email" type="email" name="email" />
+              <Input label="Password" name="password" type="password" />
+              {(login.mail || login.hasMail) && (
+                <Input label="Email verification code" name="mailCode" />
+              )}
+              {login.qr && (
+                <>
+                  <p>Scan in your authenticator or enter the setup key.</p>
+                  <img src={login.qr} alt="Authenticator QR" />
+                  <code>{login.key}</code>
+                </>
+              )}
+              {(login.verify || login.qr) && (
+                <Input label="Authenticator code" name="code" />
+              )}
+              <button disabled={busy}>Continue</button>
+            </form>
+          ) : (
+            <>
+              {!admin && tab !== "Cart" && (
+                <>
+                  <div className="hero">
+                    <small>{data.company || "Stock & Snack"} · Wholesale</small>
+                    <h1>
+                      From single pieces
+                      <br />
+                      to full cases.
+                    </h1>
+                    <p>
+                      Choose your quantities. See your bulk rate before
+                      checkout.
+                    </p>
+                  </div>
+                  {search}
+                  <div className="grid">
+                    {filtered.map((p) => (
+                      <article className="card" key={p.sku}>
+                        <Photo p={p} />
+                        <small>
+                          {p.category} · {p.sku}
+                        </small>
+                        <h3>{p.name}</h3>
+                        <strong>{price(p.retailPaise)} / piece</strong>
+                        <p>
+                          {price(p.casePaise)} per case of {p.piecesPerCase}
+                        </p>
+                        <small>
+                          {p.bulkCases}+ cases · {price(p.wholesalePaise)} each
+                          · Min {p.minimum} pcs
+                        </small>
+                        {p.available ? (
+                          <div className="pair">
+                            {["pieces", "cases"].map((k) => (
+                              <label key={k}>
+                                {k}
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="9999"
+                                  value={cart[p.sku]?.[k] ?? ""}
+                                  placeholder="0"
+                                  onChange={(e) => {
+                                    K({
+                                      ...cart,
+                                      [p.sku]: {
+                                        ...cart[p.sku],
+                                        [k]: Number(e.target.value),
+                                      },
+                                    });
+                                    U(crypto.randomUUID());
+                                  }}
+                                />
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <p>Sold out</p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                  {!filtered.length && <p>No matching products</p>}
+                  <button className="float" onClick={() => go("Cart")}>
+                    Review cart · {price(total)}
+                  </button>
+                </>
+              )}
+              {!admin && tab === "Cart" && (
+                <>
+                  <h1>Cart</h1>
+                  {lines.map((l) => (
+                    <article key={l.sku}>
+                      {l.sku} · {l.pieces} pcs + {l.cases} cases ·{" "}
+                      {price(l.amount)}
+                      <button
+                        onClick={() => {
+                          K({ ...cart, [l.sku]: {} });
+                          U(crypto.randomUUID());
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </article>
+                  ))}
+                  {lines.length > 0 && (
+                    <form
+                      onSubmit={(e) => {
+                        const b = form(e);
+                        run(async () => {
+                          const d = await api("orders", {
+                            ...b,
+                            interstate: !!b.interstate,
+                            key: id,
+                            lines,
+                            expected: total + tax,
+                          });
+                          R({ ...d, key: id });
+                          K({});
+                          U(crypto.randomUUID());
+                          await load(false);
+                        });
+                      }}
+                    >
+                      <Input label="Name" name="name" />
+                      <Input label="Phone or email" name="contact" />
+                      <Input label="Delivery address" name="address" />
+                      <label>
+                        <input type="checkbox" name="interstate" /> Interstate
+                        delivery
+                      </label>
+                      <button disabled={busy}>
+                        Place order · {price(total + tax)} including{" "}
+                        {price(tax)} tax
+                      </button>
+                    </form>
+                  )}
+                  {receipt && (
+                    <article>
+                      {receipt.number} · {receipt.status} ·{" "}
+                      {price(receipt.total)}
+                      <p>Tracking key · {receipt.key}</p>
+                    </article>
+                  )}
+                  <form
+                    onSubmit={(e) => {
+                      const b = form(e);
+                      run(async () => R({ ...(await api("track", b)), ...b }));
+                    }}
+                  >
+                    <Input label="Tracking key" name="key" />
+                    <button>Track order</button>
+                  </form>
+                </>
+              )}
+              {admin && (
+                <>
+                  <div className="title">
+                    <h1>{tab}</h1>
+                    <button onClick={() => run(() => load(true))}>
+                      Refresh
+                    </button>
+                  </div>
+                  {["Dashboard", "Reports"].includes(tab) && (
+                    <>
+                      <div className="grid">
+                        {[
+                          ["Sales", price(sum("total"))],
+                          ["Outstanding", price(sum("total") - sum("paid"))],
+                          [
+                            "Low stock",
+                            products.filter((p) => p.stock <= p.low).length,
+                          ],
+                          [
+                            "Inventory cost",
+                            price(
+                              products.reduce(
+                                (s, p) => s + p.stock * p.purchasePaise,
+                                0,
+                              ),
+                            ),
+                          ],
+                          [
+                            "Pending",
+                            orders.filter((o) => o.status === "Pending").length,
+                          ],
+                          [
+                            "Gross margin",
+                            price(
+                              active.reduce(
+                                (s, x) =>
+                                  s +
+                                  x.total -
+                                  x.tax -
+                                  x.lines.reduce(
+                                    (n: number, l: Row) => n + l.cost,
+                                    0,
+                                  ),
+                                0,
+                              ),
+                            ),
+                          ],
+                        ].map(([l, v]) => (
+                          <article className="card" key={l}>
+                            <small>{l}</small>
+                            <h2>{v}</h2>
+                          </article>
+                        ))}
+                      </div>
+                      <button
+                        onClick={() =>
+                          run(() =>
+                            download(
+                              "sales",
+                              ["Invoice", "Status", "Total INR", "Paid INR"],
+                              orders.map((o) => [
+                                o.number,
+                                o.status,
+                                o.total / 100,
+                                o.paid / 100,
+                              ]),
+                            ),
+                          )
+                        }
+                      >
+                        Export sales
+                      </button>
+                      <h2>Stock alerts</h2>
+                      {products
+                        .filter(
+                          (p) =>
+                            p.stock <= p.low ||
+                            (p.expiry &&
+                              Date.parse(p.expiry) < Date.now() + 2592e6),
+                        )
+                        .map((p) => (
+                          <article key={p.sku}>
+                            {p.name} · {p.stock} pcs · {p.expiry || "No expiry"}
+                          </article>
+                        ))}
+                    </>
+                  )}
+                  {tab === "Products" && (
+                    <>
+                      <button onClick={() => D({ key: crypto.randomUUID() })}>
+                        Add product
+                      </button>
+                      <button
+                        onClick={() =>
+                          run(() =>
+                            download("catalog", fields, products.map(values)),
+                          )
+                        }
+                      >
+                        Export Excel
+                      </button>
+                      {edit && (
+                        <form
+                          key={edit._id || edit.key || edit.name || "new"}
+                          className="card"
+                          onSubmit={(e) => {
+                            const f = form(e);
+                            run(() =>
+                              save("products", {
+                                rows: [row(columns.map((k) => f[k]))],
+                                mode: edit._id ? "update" : "create",
+                                versions: { [edit.sku]: edit.updatedAt },
+                                commit: true,
+                              }),
+                            );
+                          }}
+                        >
+                          <div className="grid">
+                            {columns.map((k, i) => (
+                              <label key={k}>
+                                {fields[i]}
+                                <input
+                                  name={k}
+                                  readOnly={!!edit._id && i === 0}
+                                  defaultValue={values(edit)[i]}
+                                  type={
+                                    i === 15
+                                      ? "date"
+                                      : i >= 4 && i <= 13
+                                        ? "number"
+                                        : "text"
+                                  }
+                                  min="0"
+                                  step="any"
+                                  required={i !== 3 && i < 14}
+                                />
+                              </label>
+                            ))}
+                          </div>
+                          <button>Save product</button>
+                          <button type="button" onClick={() => D(null)}>
+                            Cancel
+                          </button>
+                        </form>
+                      )}
+                    </>
+                  )}
+                  {["Products", "Inventory"].includes(tab) && (
+                    <>
+                      {search}
+                      {filtered.map((p) => (
+                        <article key={p.sku}>
+                          <div>
+                            <b>{p.name}</b>
+                            <p>
+                              {p.sku} · {p.stock} pieces ·{" "}
+                              {Math.floor(p.stock / p.piecesPerCase)} cases +{" "}
+                              {p.stock % p.piecesPerCase} loose
+                            </p>
+                          </div>
+                          {tab === "Products" ? (
+                            <div>
+                              <button
+                                onClick={() => {
+                                  D(p);
+                                  window.scrollTo(0, 0);
+                                }}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => {
+                                  D({ ...p, _id: null, sku: "", stock: 0 });
+                                  window.scrollTo(0, 0);
+                                }}
+                              >
+                                Duplicate
+                              </button>
+                              <button
+                                onClick={() =>
+                                  confirm("Archive " + p.name + "?") &&
+                                  run(() => save("archive", { id: p._id }))
+                                }
+                              >
+                                Archive
+                              </button>
+                            </div>
+                          ) : (
+                            <form
+                              onSubmit={(e) => {
+                                const f = form(e),
+                                  target = e.currentTarget;
+                                run(async () => {
+                                  await save("stock", {
+                                    id: p._id,
+                                    reason: f.reason,
+                                    reference: crypto.randomUUID(),
+                                    delta:
+                                      Number(f.delta) +
+                                      Number(f.cases) * p.piecesPerCase,
+                                  });
+                                  target.reset();
+                                });
+                              }}
+                            >
+                              <label>
+                                ± Cases
+                                <input
+                                  name="cases"
+                                  type="number"
+                                  defaultValue="0"
+                                />
+                              </label>
+                              <label>
+                                ± Pieces
+                                <input
+                                  name="delta"
+                                  type="number"
+                                  defaultValue="0"
+                                />
+                              </label>
+                              <Input label="Reason" name="reason" />
+                              <button>Adjust</button>
+                            </form>
+                          )}
+                        </article>
+                      ))}
+                    </>
+                  )}
+                  {tab === "Import" && (
+                    <>
+                      <p>
+                        Prices in rupees, quantities in pieces. Updates replace
+                        all listed fields including stock. Use up to 500 rows.
+                      </p>
+                      <button
+                        onClick={() =>
+                          run(() => download("template", fields, []))
+                        }
+                      >
+                        Excel template
+                      </button>
+                      <select
+                        value={mode}
+                        onChange={(e) => {
+                          P(undefined);
+                          M(e.target.value);
+                        }}
+                      >
+                        <option value="create">Create only</option>
+                        <option value="update">Update only</option>
+                      </select>
+                      <input
+                        key={mode}
+                        type="file"
+                        accept=".xlsx,.csv"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          P(undefined);
+                          if (file)
+                            run(async () =>
+                              P({
+                                ...(await api("products", {
+                                  mode,
+                                  rows: await parse(file),
+                                })),
+                                versions,
+                              }),
+                            );
+                        }}
+                      />
+                      {preview && (
+                        <>
+                          <p>
+                            {preview.valid.length} valid ·{" "}
+                            {preview.errors.length} errors
+                          </p>
+                          {preview.errors.map((x: Row) => (
+                            <p key={x.row}>
+                              Row {x.row} · {x.error}
+                            </p>
+                          ))}
+                          <button
+                            disabled={busy || !!preview.errors.length}
+                            onClick={() =>
+                              confirm("Commit all reviewed rows?") &&
+                              run(() =>
+                                save("products", {
+                                  mode,
+                                  rows: preview.valid,
+                                  versions: preview.versions,
+                                  commit: true,
+                                }),
+                              )
+                            }
+                          >
+                            Confirm {mode}
+                          </button>
+                          {preview.valid.map((p: Row) => (
+                            <article key={p.sku}>
+                              {p.sku} · {p.name} · {p.stock} pcs ·{" "}
+                              {price(p.retailPaise)}
+                              <details>
+                                <summary>All fields</summary>
+                                {fields.map((f, i) => (
+                                  <p key={f}>
+                                    {f} · {values(p)[i]}
+                                  </p>
+                                ))}
+                              </details>
+                            </article>
+                          ))}
+                        </>
+                      )}
+                    </>
+                  )}
+                  {tab === "Suppliers" && (
+                    <>
+                      <form
+                        onSubmit={(e) => {
+                          const f = form(e);
+                          run(() =>
+                            save("business", { ...f, kind: "supplier" }),
+                          );
+                        }}
+                      >
+                        <Input name="code" label="Supplier code" />
+                        <Input name="name" label="Supplier" />
+                        <Input name="contact" label="Contact" />
+                        <button>Save supplier</button>
+                      </form>
+                      {suppliers.map((x) => (
+                        <article key={x.key}>
+                          {x.key} · {x.data.name} · {x.data.contact}
+                        </article>
+                      ))}
+                    </>
+                  )}
+                  {tab === "Purchases" && (
+                    <>
+                      <form
+                        onSubmit={(e) => {
+                          const f = form(e);
+                          run(() =>
+                            save("business", {
+                              ...f,
+                              kind: "purchase",
+                              reference: crypto.randomUUID(),
+                              pieces: Number(f.pieces),
+                              cost: Math.round(Number(f.cost) * 100),
+                            }),
+                          );
+                        }}
+                      >
+                        <label>
+                          Supplier
+                          <select required name="supplier">
+                            {suppliers.map((x) => (
+                              <option value={x.key} key={x.key}>
+                                {x.data.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Product
+                          <select name="sku" required>
+                            {products.map((p) => (
+                              <option key={p.sku}>{p.sku}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <Input name="pieces" label="Pieces" type="number" />
+                        <Input name="cost" label="Unit cost ₹" type="number" />
+                        <button>Create purchase order</button>
+                      </form>
+                      {entries
+                        .filter((x) => x.kind === "purchase")
+                        .map((x) => (
+                          <article key={x.key}>
+                            {x.data.supplier} · {x.data.sku} × {x.data.pieces} ·{" "}
+                            {price(x.data.cost * x.data.pieces)} ·{" "}
+                            {x.data.status}
+                            {x.data.status === "Ordered" &&
+                              status({ id: x._id }, "Received")}
+                          </article>
+                        ))}
+                    </>
+                  )}
+                  {tab === "Customers" &&
+                    Array.from(
+                      new Map(orders.map((x) => [x.contact, x])).values(),
+                    ).map((x) => (
+                      <article key={x.contact}>
+                        {x.name} · {x.contact} · {x.address} ·{" "}
+                        {orders.filter((o) => o.contact === x.contact).length}{" "}
+                        orders
+                      </article>
+                    ))}
+                  {tab === "Orders" && (
+                    <>
+                      <input
+                        placeholder="Find by invoice or customer"
+                        value={q}
+                        onChange={(e) => Q(e.target.value)}
+                      />
+                      {orders
+                        .filter((x) =>
+                          (x.number + x.name + x.contact)
+                            .toLowerCase()
+                            .includes(q.toLowerCase()),
+                        )
+                        .map((x) => (
+                          <article key={x.id}>
+                            <div>
+                              <b>
+                                {x.number} · {x.name}
+                              </b>
+                              <p>
+                                {x.status} · {price(x.total)} · Paid{" "}
+                                {price(x.paid)}
+                              </p>
+                              {x.refund > 0 && (
+                                <p>Refund due {price(x.refund)}</p>
+                              )}
+                            </div>
+                            <div>
+                              <button onClick={() => I(x)}>Invoice</button>
+                              {(
+                                (
+                                  {
+                                    Pending: ["Confirmed", "Cancelled"],
+                                    Confirmed: ["Shipped", "Cancelled"],
+                                    Shipped: ["Delivered"],
+                                    Delivered: ["Returned"],
+                                  } as Row
+                                )[x.status] || []
+                              ).map((s: string) => status(x, s))}
+                            </div>
+                            {!["Cancelled", "Returned"].includes(x.status) &&
+                              x.paid < x.total && (
+                                <form
+                                  onSubmit={(e) => {
+                                    const f = form(e);
+                                    run(() =>
+                                      save("business", {
+                                        id: x.id,
+                                        payment: Math.round(
+                                          Number(f.amount) * 100,
+                                        ),
+                                      }),
+                                    );
+                                  }}
+                                >
+                                  <Input
+                                    label="Payment received ₹"
+                                    type="number"
+                                    name="amount"
+                                  />
+                                  <button>Record payment</button>
+                                </form>
+                              )}
+                          </article>
+                        ))}
+                    </>
+                  )}
+                  {invoice && (
+                    <div className="overlay">
+                      <div className="paper">
+                        <nav>
+                          <button onClick={() => window.print()}>
+                            Print / Save PDF
+                          </button>
+                          <button onClick={() => I(undefined)}>Close</button>
+                        </nav>
+                        {invoice.seller.logo && (
+                          <img src={invoice.seller.logo} alt="Logo" />
+                        )}
+                        <h2>{invoice.seller.company}</h2>
+                        {invoice.seller.address}
+                        <p>
+                          {invoice.seller.gstin &&
+                            "GSTIN " + invoice.seller.gstin}
+                        </p>
+                        <h1>Invoice {invoice.number}</h1>
+                        {new Date(invoice.date).toLocaleDateString(
+                          "en-IN",
+                        )} · {invoice.status}
+                        <p>
+                          Bill to {invoice.name} · {invoice.contact} ·{" "}
+                          {invoice.address}
+                        </p>
+                        {invoice.lines.map((l: Row) => (
+                          <article key={l.sku}>
+                            {l.name} · HSN {l.hsn} · {l.cases} × {price(l.rate)}{" "}
+                            + {l.pieces} × {price(l.pieceRate)} · GST {l.gst}% ·{" "}
+                            {price(l.amount)}
+                          </article>
+                        ))}
+                        <p>
+                          Subtotal {price(invoice.subtotal)} · Discount{" "}
+                          {price(invoice.discount)}
+                        </p>
+                        {invoice.interstate
+                          ? "IGST " + price(invoice.tax)
+                          : "CGST " +
+                            price(Math.floor(invoice.tax / 2)) +
+                            " · SGST " +
+                            price(Math.ceil(invoice.tax / 2))}
+                        <h2>Total {price(invoice.total)}</h2>Paid{" "}
+                        {price(invoice.paid)} · Balance{" "}
+                        {price(invoice.total - invoice.paid)}
+                        <p>{invoice.seller.terms}</p>
+                      </div>
+                    </div>
+                  )}
+                  {tab === "Staff" && (
+                    <>
+                      <form
+                        onSubmit={(e) => {
+                          const f = form(e),
+                            el = e.currentTarget;
+                          run(async () => {
+                            await save("staff", { ...f, active: true });
+                            el.reset();
+                          });
+                        }}
+                      >
+                        <Input label="Full name" name="name" />
+                        <Input label="Email" name="email" type="email" />
+                        <Input
+                          label="Password · 14+ characters"
+                          name="password"
+                          type="password"
+                        />
+                        <select name="role">
+                          <option>employee</option>
+                          <option>manager</option>
+                          <option>tenant_admin</option>
+                        </select>
+                        <button>Add staff</button>
+                      </form>
+                      {data.staff.map((x: Row) => (
+                        <article key={x._id}>
+                          {x.name} · {x.email} · {x.role}
+                          {x.role !== "super_admin" && (
+                            <>
+                              <select
+                                value={x.role}
+                                onChange={(e) => {
+                                  const role = e.target.value;
+                                  run(() =>
+                                    save("staff", {
+                                      id: x._id,
+                                      role,
+                                      active: x.active,
+                                    }),
+                                  );
+                                }}
+                              >
+                                <option>employee</option>
+                                <option>manager</option>
+                                <option>tenant_admin</option>
+                              </select>
+                              <button
+                                onClick={() =>
+                                  run(() =>
+                                    save("staff", {
+                                      id: x._id,
+                                      role: x.role,
+                                      active: !x.active,
+                                    }),
+                                  )
+                                }
+                              >
+                                {x.active ? "Disable" : "Enable"}
+                              </button>
+                            </>
+                          )}
+                        </article>
+                      ))}
+                    </>
+                  )}
+                  {tab === "Settings" && (
+                    <form
+                      onSubmit={(e) => {
+                        const f = form(e);
+                        run(() =>
+                          save("business", {
+                            ...f,
+                            kind: "settings",
+                            emailOtpEnabled: !!f.emailOtpEnabled,
+                          }),
+                        );
+                      }}
+                    >
+                      {["company", "address", "gstin", "terms", "logo"].map(
+                        (k) => (
+                          <Input
+                            key={k}
+                            label={k === "logo" ? "Logo HTTPS URL" : k}
+                            name={k}
+                            value={data.settings[k]}
+                            optional={["gstin", "logo"].includes(k)}
+                          />
+                        ),
+                      )}
+                      <label>
+                        <input
+                          type="checkbox"
+                          name="emailOtpEnabled"
+                          disabled={
+                            !data.mailReady && !data.settings.emailOtpEnabled
+                          }
+                          defaultChecked={data.settings.emailOtpEnabled}
+                        />{" "}
+                        Email verification before authenticator{" "}
+                        {data.mailReady ? "" : "· SMTP unavailable"}
+                      </label>
+                      <button>Save settings</button>
+                    </form>
+                  )}
+                  {["Audit", "Movements"].includes(tab) && (
+                    <>
+                      <input
+                        placeholder="Filter by action, record or actor"
+                        value={q}
+                        onChange={(e) => Q(e.target.value)}
+                      />
+                      {tab === "Audit" && (
+                        <button
+                          onClick={() =>
+                            run(() =>
+                              download(
+                                "audit",
+                                [
+                                  "Time",
+                                  "Actor",
+                                  "Action",
+                                  "Outcome",
+                                  "Record",
+                                  "Changes",
+                                ],
+                                data.events.map((x: Row) => [
+                                  x.occurredAt,
+                                  x.actorId,
+                                  x.action,
+                                  x.outcome,
+                                  x.resourceId,
+                                  JSON.stringify(x.changes),
+                                ]),
+                              ),
+                            )
+                          }
+                        >
+                          Export latest 500
+                        </button>
+                      )}
+                      {(tab === "Audit" ? data.events : data.moves)
+                        .filter((x: Row) =>
+                          JSON.stringify(x)
+                            .toLowerCase()
+                            .includes(q.toLowerCase()),
+                        )
+                        .map((x: Row) => (
+                          <article key={x._id}>
+                            <div>
+                              <b>
+                                {x.action || x.reason} {x.outcome || x.delta}
+                              </b>
+                              <small>
+                                {new Date(
+                                  x.occurredAt || x.createdAt,
+                                ).toLocaleString()}{" "}
+                                · {x.actorId || "Guest"} ·{" "}
+                                {x.resourceId || x.productId}
+                              </small>
+                              {x.changes?.map((c: Row) => (
+                                <p key={c.field}>
+                                  {c.field} · {JSON.stringify(c.before)} →{" "}
+                                  {JSON.stringify(c.after)}
+                                </p>
+                              ))}
+                            </div>
+                          </article>
+                        ))}
+                    </>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </section>
+      </main>
+    </>
+  );
+}
