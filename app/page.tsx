@@ -1,4 +1,5 @@
 "use client";
+import { Payment } from "./payment";
 import { useEffect, useState } from "react";
 import { ShoppingBag, Store, Search, Package, ShieldCheck } from "lucide-react";
 import {
@@ -118,7 +119,7 @@ export default function Home() {
   async function load(internal: boolean) {
     let d = await api(internal ? "workspace" : "catalog");
     set(d);
-    if (d.role === "employee") T("Inventory");
+    if (d.role === "employee" && tab !== "Movements") T("Inventory");
     else if (d.role === "manager" && tab === "Products") T("Dashboard");
   }
   useEffect(() => {
@@ -432,7 +433,19 @@ export default function Home() {
                     <article>
                       {receipt.number} · {receipt.status} ·{" "}
                       {price(receipt.total)}
+                      <p>Paid {price(receipt.paid || 0)}</p>
                       <p>Tracking key · {receipt.key}</p>
+                      {data.online && (
+                        <Payment
+                          key={receipt.key}
+                          receipt={receipt}
+                          refresh={(key, update) =>
+                            R((old) =>
+                              old?.key === key ? { ...old, ...update } : old,
+                            )
+                          }
+                        />
+                      )}
                     </article>
                   )}
                   <form
@@ -604,6 +617,10 @@ export default function Home() {
                               {p.sku} · {p.stock} pieces ·{" "}
                               {Math.floor(p.stock / p.piecesPerCase)} cases +{" "}
                               {p.stock % p.piecesPerCase} loose
+                              <small>
+                                Damaged {p.damaged || 0} · Expired{" "}
+                                {p.expired || 0}
+                              </small>
                             </p>
                           </div>
                           {tab === "Products" ? (
@@ -643,16 +660,37 @@ export default function Home() {
                                     id: p._id,
                                     reason: f.reason,
                                     reference: crypto.randomUUID(),
+                                    kind: f.kind,
                                     delta:
-                                      Number(f.delta) +
-                                      Number(f.cases) * p.piecesPerCase,
+                                      (["damage", "expire"].includes(f.kind)
+                                        ? -1
+                                        : 1) *
+                                      (Number(f.delta) +
+                                        Number(f.cases) * p.piecesPerCase),
                                   });
                                   target.reset();
                                 });
                               }}
                             >
                               <label>
-                                ± Cases
+                                Stock action
+                                <select name="kind">
+                                  <option value="adjust">
+                                    Adjust available (+/−)
+                                  </option>
+                                  <option value="damage">Remove damaged</option>
+                                  <option value="expire">Remove expired</option>
+                                  <option value="recover">
+                                    Restore damaged
+                                  </option>
+                                </select>
+                              </label>
+                              <small>
+                                Use positive counts for removals and
+                                restorations.
+                              </small>
+                              <label>
+                                Cases
                                 <input
                                   name="cases"
                                   type="number"
@@ -660,7 +698,7 @@ export default function Home() {
                                 />
                               </label>
                               <label>
-                                ± Pieces
+                                Pieces
                                 <input
                                   name="delta"
                                   type="number"
@@ -873,6 +911,39 @@ export default function Home() {
                               )}
                             </div>
                             <div>
+                              {x.refunded > 0 && (
+                                <p>
+                                  Refunded {price(x.refunded)} ·{" "}
+                                  {x.refundReference}
+                                </p>
+                              )}
+                              {x.gatewayOrder && x.paid < x.total && (
+                                <p>Online payment initiated</p>
+                              )}
+                              {x.refund > 0 && manager && (
+                                <form
+                                  onSubmit={(e) => {
+                                    const b = form(e);
+                                    if (
+                                      confirm(
+                                        "Confirm funds were refunded externally?",
+                                      )
+                                    )
+                                      run(() =>
+                                        save("business", {
+                                          id: x.id,
+                                          refundReference: b.reference,
+                                        }),
+                                      );
+                                  }}
+                                >
+                                  <Input
+                                    label="External refund reference"
+                                    name="reference"
+                                  />
+                                  <button>Record completed refund</button>
+                                </form>
+                              )}
                               <button onClick={() => I(x)}>Invoice</button>
                               {(
                                 (
@@ -886,6 +957,7 @@ export default function Home() {
                               ).map((s: string) => status(x, s))}
                             </div>
                             {!["Cancelled", "Returned"].includes(x.status) &&
+                              !x.gatewayOrder &&
                               x.paid < x.total && (
                                 <form
                                   onSubmit={(e) => {
@@ -957,7 +1029,21 @@ export default function Home() {
                             price(Math.ceil(invoice.tax / 2))}
                         <h2>Total {price(invoice.total)}</h2>Paid{" "}
                         {price(invoice.paid)} · Balance{" "}
-                        {price(invoice.total - invoice.paid)}
+                        {price(
+                          ["Cancelled", "Returned"].includes(invoice.status)
+                            ? 0
+                            : invoice.total - invoice.paid,
+                        )}
+                        {invoice.refund > 0 && (
+                          <> · Refund due {price(invoice.refund)}</>
+                        )}
+                        {invoice.refunded > 0 && (
+                          <>
+                            {" "}
+                            · Refunded {price(invoice.refunded)} ·{" "}
+                            {invoice.refundReference}
+                          </>
+                        )}
                         <p>{invoice.seller.terms}</p>
                       </div>
                     </div>

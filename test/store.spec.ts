@@ -1,0 +1,88 @@
+import { test, expect, Page } from "@playwright/test";
+const item = {
+  sku: "CHIPS",
+  name: "Crisps",
+  brand: "Snack",
+  category: "Food",
+  minimum: 1,
+  retailPaise: 500,
+  casePaise: 10000,
+  wholesalePaise: 9000,
+  bulkCases: 5,
+  piecesPerCase: 24,
+  available: true,
+  gst: 0,
+};
+async function fits(page: Page) {
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(page.viewportSize()!.width);
+}
+for (const width of [320, 390, 1366]) {
+  test.describe(String(width), () => {
+    test.use({ viewport: { width, height: 820 } });
+    test("mixed quantity checkout", async ({ page }) => {
+      let order: any;
+      await page.route("**/api/**", (route) => {
+        if (route.request().url().endsWith("/orders")) {
+          order = route.request().postDataJSON();
+          return route.fulfill({
+            json: { number: "SS-000001", total: 13500, status: "Pending" },
+          });
+        }
+        return route.fulfill({ json: { products: [item], online: false } });
+      });
+      await page.goto("/");
+      await page.getByLabel("pieces", { exact: true }).fill("7");
+      await page.getByLabel("cases", { exact: true }).fill("1");
+      await fits(page);
+      await page.getByText(/Review cart/).click();
+      await page.getByLabel("Name", { exact: true }).fill("Customer");
+      await page.getByLabel("Phone or email").fill("buyer@example.invalid");
+      await page.getByLabel("Delivery address").fill("City");
+      await page.getByText(/Place order/).click();
+      await expect(page.getByText(/Tracking key/)).toBeVisible();
+      expect(order.lines).toEqual([
+        { sku: item.sku, pieces: 7, cases: 1, amount: 13500 },
+      ]);
+      expect(order.expected).toBe(13500);
+      await expect(
+        page.getByRole("button", { name: /Pay .*online/ }),
+      ).toHaveCount(0);
+      await fits(page);
+    });
+    test("inventory employee can separate damaged stock", async ({ page }) => {
+      let movement: any;
+      await page.route("**/api/**", (route) => {
+        if (route.request().url().endsWith("/stock")) {
+          movement = route.request().postDataJSON();
+          return route.fulfill({ json: { ok: true } });
+        }
+        return route.fulfill({
+          json: {
+            role: "employee",
+            name: "QA",
+            products: [
+              { ...item, _id: "demo", stock: 48, damaged: movement ? 2 : 0 },
+            ],
+            moves: [],
+            events: [],
+            entries: [],
+          },
+        });
+      });
+      await page.goto("/#admin");
+      await page.getByLabel("Stock action").selectOption("damage");
+      await page.getByLabel("Pieces", { exact: true }).fill("2");
+      await page.getByLabel("Reason").fill("Torn pack");
+      await page.getByRole("button", { name: "Adjust", exact: true }).click();
+      await expect(page.getByText(/Damaged 2/)).toBeVisible();
+      expect(movement).toMatchObject({ id: "demo", kind: "damage", delta: -2 });
+      await expect(page.locator("aside option")).toHaveText([
+        "Inventory",
+        "Movements",
+      ]);
+      await fits(page);
+    });
+  });
+}

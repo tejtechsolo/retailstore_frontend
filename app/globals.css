@@ -327,3 +327,21 @@ article > div {
     background: white;
   }
 }
+form,
+label,
+.pair,
+article > * {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 480px) {
+  article form,
+  article form label,
+  article form input,
+  article form select {
+    width: 100%;
+  }
+  header button {
+    padding: 9px 8px;
+  }
+}

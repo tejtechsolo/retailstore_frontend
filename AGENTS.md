@@ -20,3 +20,6 @@
 - Verify replica-set transactions and concurrent stock, role isolation and recovery flows. Add CI and mobile accessibility tests.
 - Category/brand entities, real media upload and ZIP matching, packet tiers, batch/warehouse and damaged stock, expanded customer/credit management, supplier ledger, quotations, statutory invoice review, partial returns, credit notes, real refunds and payment/shipping integration.
 - Complete storefront customer accounts, wishlist and promotions, tenant provisioning and isolation tests. Reconcile existing demo data only with approval.
+
+## December 22 update
+Backend replica CI passed on 4bcb178 including competing checkouts and staff access revocation. Added stock disposition, external refund recording, invoice balances and a conditional Razorpay button. New Chromium workflow tests mixed quantities and employee actions with API fixtures at 320, 390 and 1366 px. Provider sandbox, end-to-end browser integration with real services and device testing remain pending.
