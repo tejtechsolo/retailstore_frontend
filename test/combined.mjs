@@ -82,6 +82,17 @@ try {
     await page.locator("input[name=" + k + "]").fill(v);
   await click("Save product");
   await page.getByText(/48 pieces/).waitFor();
+  const download = page.waitForEvent("download");
+  await click("Export Excel");
+  const workbook = await download;
+  assert.equal(workbook.suggestedFilename(), "catalog.xlsx");
+  await section("Import");
+  await page.locator('input[type="file"]').setInputFiles(await workbook.path());
+  await page.getByText(/SKU already exists/).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Confirm create" }).isDisabled(),
+    true,
+  );
   await section("Quotations");
   await fill("Customer name", "QA Buyer");
   await fill("Contact", "qa@example.invalid");

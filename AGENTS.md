@@ -14,10 +14,9 @@
 - Configured tenant per server. Staff provisioning limited to super_admin. Password + mandatory TOTP, optional SMTP. Keep the designated owner in deployment configuration, never in public code.
 - Preserve atomic audit and movement writes. Only allowlisted fields may be logged. No credentials or one-time codes. Audit UI/export shows latest 500. Extend before/after coverage and add independent tamper protection and retention policy.
 ## Verification and remaining work
-- MongoDB replica CI passed on backend 21ecf2b including employee permissions, cross-tenant inventory rejection, stock competition, cancellation, category protections, customer duplication, supplier payments and simulated capture. Local unit tests pass without MongoDB.
-- Next production build and CSV/XLSX tests passed. Seven Chromium fixture tests passed on 5e94049. Account UI adds a further regression scenario. Browser tests use simulated API responses.
-- Before launch, test the combined stack with production-like infrastructure, authenticator enrollment on a phone, SMTP delivery and gateway test mode. Verify the configured owner privately. Review audit retention and access, recovery, invoice requirements, accessibility and deployment. Online payment requires configuration. Refund transfers remain external.
-- Future scope includes warehouse and lot tracking, packet price tiers, media uploads and ZIP matching, quotations, credit enforcement, partial returns, credit notes, delivery integrations, storefront accounts, wishlist, promotions and automated tenant provisioning. Never change existing demo or production data without approval.
+- Warehouse lots, pricing tiers, image upload, ZIP matching, quotations, partial returns, credit notes, shipment references, shopper accounts, saved items and promotions implemented. API tests passed on b9054e2 with disposable MongoDB, simulated SMTP and simulated gateway responses.
+- For release, check the latest Actions runs and the API reference pinned in the browser workflow. Verify enrollment with a phone and real email, payment test mode, external webhook routing, mobile accessibility, backups, audit retention, permissions and invoice compliance in staging. No production deployment.
+- Shipment booking and refund transfers remain external. Wishlist is specific to the browser. Credit alerts are advisory. Automated tenant provisioning is deferred. Never change existing demo or production data without approval.
 
 ## December 22 update
 Backend replica CI passed on 4bcb178 including competing checkouts and staff access revocation. Added stock disposition, external refund recording, invoice balances and a conditional Razorpay button. New Chromium workflow tests mixed quantities and employee actions with API fixtures at 320, 390 and 1366 px. Provider sandbox, end-to-end browser integration with real services and device testing remain pending.
@@ -36,3 +35,6 @@ Implemented printable quotes and credit notes, shipment tracking and partial ret
 
 ## Storefront milestone
 Added browser-local wishlist, customer email sign-in and account history when SMTP is configured, plus quantity tiers and scheduled promotion controls. API b9054e2 passed all 14 tests with mock email. First combined browser run stopped at an ambiguous alert selector. Scoped it to the sign-in message and updated the API pin. Check workflow before release.
+
+## Integrated verification
+cb6869b passed 10 Chromium fixtures, two import parser checks and the combined Next/Express/MongoDB test including enrollment through partial credit. Upgraded transitive Excel dependencies and externalized the server-side package in Next. Local dependency audit reported zero known production findings. The latest workflow now checks browser Excel export and duplicate rejection and pins backend 5eb20ab.
