@@ -80,6 +80,7 @@ for (const width of [320, 390, 1366]) {
       expect(movement).toMatchObject({ id: "demo", kind: "damage", delta: -2 });
       await expect(page.locator("aside option")).toHaveText([
         "Inventory",
+        "Warehouses",
         "Movements",
       ]);
       await fits(page);
@@ -161,5 +162,68 @@ test("mobile account balances and payment references", async ({ page }) => {
   await page.getByLabel("Payment reference").fill("AB1");
   await page.getByText("Record supplier payment").click();
   await expect(page.getByText(/Due ₹8.00/)).toBeVisible();
+  await fits(page);
+});
+
+import { zipSync } from "fflate";
+test("warehouse assignment and image ZIP preview on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const p = {
+    ...item,
+    stock: 30,
+    lots: [] as any[],
+    updatedAt: "v1",
+    _id: "one",
+  };
+  let uploads = 0;
+  await page.route("**/api/**", (route) => {
+    const url = route.request().url();
+    if (url.endsWith("/lots")) {
+      const data = route.request().postDataJSON();
+      p.lots = [data];
+      p.updatedAt = "v2";
+    } else if (url.endsWith("/images")) uploads++;
+    return route.fulfill({
+      json: {
+        role: "tenant_admin",
+        name: "Admin",
+        products: [p],
+        entries: [],
+        events: [],
+        moves: [],
+      },
+    });
+  });
+  await page.goto("/#admin");
+  const section = page.getByLabel("Section");
+  await section.selectOption({ label: "Warehouses" });
+  await page.getByLabel("Destination warehouse").fill("East");
+  await page.getByLabel("Batch code").fill("B01");
+  await page.getByLabel("Pieces to move").fill("7");
+  await page.getByText("Move stock").click();
+  await expect(page.getByText(/23 unassigned/)).toBeVisible();
+  await fits(page);
+  await section.selectOption({ label: "Images" });
+  const img = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const upload = (files: Record<string, Uint8Array>) =>
+    page
+      .getByLabel("Product images")
+      .setInputFiles({
+        name: "catalog.zip",
+        mimeType: "application/zip",
+        buffer: Buffer.from(zipSync(files)),
+      });
+  await upload({ "chips.png": img, "CHIPS.jpg": img });
+  await expect(page.getByText(/Duplicate SKU/)).toBeVisible();
+  expect(uploads).toBe(0);
+  await upload({ "chips.png": img });
+  await page.getByText(/Replace images/).click();
+  await expect(page.getByText(/Processed 1 of 1/)).toBeVisible();
+  expect(uploads).toBe(1);
   await fits(page);
 });

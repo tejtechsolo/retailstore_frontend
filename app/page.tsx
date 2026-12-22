@@ -1,4 +1,6 @@
 "use client";
+import { Images } from "./images";
+import { Warehouse } from "./warehouses";
 import { Customers, SupplierPayment } from "./accounts";
 import { Groups } from "./groups";
 import { Payment } from "./payment";
@@ -76,13 +78,14 @@ export default function Home() {
     manager = root || data.role === "tenant_admin",
     staff = data.role === "employee";
   const tabs = staff
-    ? ["Inventory", "Movements"]
+    ? ["Inventory", "Warehouses", "Movements"]
     : [
         "Dashboard",
         ...(manager
-          ? ["Products", "Categories", "Brands", "Import", "Audit"]
+          ? ["Products", "Categories", "Brands", "Images", "Import", "Audit"]
           : []),
         "Inventory",
+        "Warehouses",
         "Movements",
         "Suppliers",
         "Purchases",
@@ -123,7 +126,8 @@ export default function Home() {
   async function load(internal: boolean) {
     let d = await api(internal ? "workspace" : "catalog");
     set(d);
-    if (d.role === "employee" && tab !== "Movements") T("Inventory");
+    if (d.role === "employee" && !["Movements", "Warehouses"].includes(tab))
+      T("Inventory");
     else if (d.role === "manager" && tab === "Products") T("Dashboard");
   }
   useEffect(() => {
@@ -749,6 +753,24 @@ export default function Home() {
                             </form>
                           )}
                         </article>
+                      ))}
+                    </>
+                  )}
+                  {tab === "Images" && manager && (
+                    <Images
+                      products={products}
+                      refresh={() => run(() => load(true))}
+                    />
+                  )}
+                  {tab === "Warehouses" && (
+                    <>
+                      {search}
+                      {filtered.map((p) => (
+                        <Warehouse
+                          key={p._id + p.updatedAt}
+                          p={p}
+                          submit={(b) => run(() => save("lots", b))}
+                        />
                       ))}
                     </>
                   )}

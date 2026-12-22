@@ -27,3 +27,6 @@ Added category and brand sidebar pages, linked product counts and suggestions in
 
 ## Accounts
 Customer profile editing, search and advisory balance alerts, supplier totals and payment entry by received purchase. Profiles are matched by contact and do not authenticate a customer. Staff must verify identity separately before extending credit.
+
+## Warehouse and media milestone
+Warehouse sidebar includes assignment, transfers and batch damage and expiry actions. Image matching accepts individual files or flat ZIP archives. Check SKU matches before confirming replacement. Upload runs per product and shows per-file results. New mobile fixture covers stock assignment and duplicate ZIP rejection.
