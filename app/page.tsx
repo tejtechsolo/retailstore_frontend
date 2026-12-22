@@ -1,4 +1,5 @@
 "use client";
+import { Quotations, Fulfilment } from "./fulfilment";
 import { Images } from "./images";
 import { Warehouse } from "./warehouses";
 import { Customers, SupplierPayment } from "./accounts";
@@ -89,6 +90,7 @@ export default function Home() {
         "Movements",
         "Suppliers",
         "Purchases",
+        "Quotations",
         "Orders",
         "Customers",
         "Reports",
@@ -229,9 +231,8 @@ export default function Home() {
     </button>
   );
   const active = orders.filter(
-      (x) => !["Cancelled", "Returned"].includes(x.status),
-    ),
-    sum = (k: string) => active.reduce((a, x) => a + x[k], 0);
+    (x) => !["Cancelled", "Returned"].includes(x.status),
+  );
   return (
     <>
       <header>
@@ -448,6 +449,18 @@ export default function Home() {
                       {price(receipt.total)}
                       <p>Paid {price(receipt.paid || 0)}</p>
                       <p>Tracking key · {receipt.key}</p>
+                      {receipt.shipment && (
+                        <p>
+                          {receipt.shipment.carrier} ·{" "}
+                          {receipt.shipment.tracking}
+                        </p>
+                      )}
+                      {receipt.refund > 0 && (
+                        <p>Refund due {price(receipt.refund)}</p>
+                      )}
+                      {receipt.refunded > 0 && (
+                        <p>Refunded {price(receipt.refunded)}</p>
+                      )}
                       {data.online && (
                         <Payment
                           key={receipt.key}
@@ -484,8 +497,29 @@ export default function Home() {
                     <>
                       <div className="grid">
                         {[
-                          ["Sales", price(sum("total"))],
-                          ["Outstanding", price(sum("total") - sum("paid"))],
+                          [
+                            "Sales",
+                            price(
+                              active.reduce(
+                                (s, x) => s + x.total - (x.credited || 0),
+                                0,
+                              ),
+                            ),
+                          ],
+                          [
+                            "Outstanding",
+                            price(
+                              active.reduce(
+                                (s, x) =>
+                                  s +
+                                  Math.max(
+                                    0,
+                                    x.total - (x.credited || 0) - x.paid,
+                                  ),
+                                0,
+                              ),
+                            ),
+                          ],
                           [
                             "Low stock",
                             products.filter((p) => p.stock <= p.low).length,
@@ -511,8 +545,16 @@ export default function Home() {
                                   s +
                                   x.total -
                                   x.tax -
+                                  (x.credited || 0) +
+                                  (x.notes || []).reduce(
+                                    (n: number, note: Row) => n + note.tax,
+                                    0,
+                                  ) -
                                   x.lines.reduce(
-                                    (n: number, l: Row) => n + l.cost,
+                                    (n: number, l: Row) =>
+                                      n +
+                                      (l.cost * (l.units - (l.returned || 0))) /
+                                        l.units,
                                     0,
                                   ),
                                 0,
@@ -531,12 +573,21 @@ export default function Home() {
                           run(() =>
                             download(
                               "sales",
-                              ["Invoice", "Status", "Total INR", "Paid INR"],
+                              [
+                                "Invoice",
+                                "Status",
+                                "Total INR",
+                                "Paid INR",
+                                "Credited INR",
+                                "Refunded INR",
+                              ],
                               orders.map((o) => [
                                 o.number,
                                 o.status,
                                 o.total / 100,
                                 o.paid / 100,
+                                (o.credited || 0) / 100,
+                                (o.refunded || 0) / 100,
                               ]),
                             ),
                           )
@@ -966,6 +1017,14 @@ export default function Home() {
                       submit={recordPayment}
                     />
                   )}
+                  {tab === "Quotations" && (
+                    <Quotations
+                      entries={entries}
+                      products={products}
+                      submit={recordPayment}
+                      open={I}
+                    />
+                  )}
                   {tab === "Orders" && (
                     <>
                       <input
@@ -1000,9 +1059,10 @@ export default function Home() {
                                   {x.refundReference}
                                 </p>
                               )}
-                              {x.gatewayOrder && x.paid < x.total && (
-                                <p>Online payment initiated</p>
-                              )}
+                              {x.gatewayOrder &&
+                                x.paid < x.total - (x.credited || 0) && (
+                                  <p>Online payment initiated</p>
+                                )}
                               {x.refund > 0 && manager && (
                                 <form
                                   onSubmit={(e) => {
@@ -1027,12 +1087,17 @@ export default function Home() {
                                   <button>Record completed refund</button>
                                 </form>
                               )}
+                              <Fulfilment
+                                key={x.id + x.status}
+                                order={x}
+                                submit={recordPayment}
+                              />
                               <button onClick={() => I(x)}>Invoice</button>
                               {(
                                 (
                                   {
                                     Pending: ["Confirmed", "Cancelled"],
-                                    Confirmed: ["Shipped", "Cancelled"],
+                                    Confirmed: ["Cancelled"],
                                     Shipped: ["Delivered"],
                                     Delivered: ["Returned"],
                                   } as Row
@@ -1041,7 +1106,7 @@ export default function Home() {
                             </div>
                             {!["Cancelled", "Returned"].includes(x.status) &&
                               !x.gatewayOrder &&
-                              x.paid < x.total && (
+                              x.paid < x.total - (x.credited || 0) && (
                                 <form
                                   onSubmit={(e) => {
                                     const f = form(e);
@@ -1085,10 +1150,15 @@ export default function Home() {
                           {invoice.seller.gstin &&
                             "GSTIN " + invoice.seller.gstin}
                         </p>
-                        <h1>Invoice {invoice.number}</h1>
-                        {new Date(invoice.date).toLocaleDateString(
-                          "en-IN",
-                        )} · {invoice.status}
+                        <h1>
+                          {invoice.validUntil ? "Quotation" : "Invoice"}{" "}
+                          {invoice.number}
+                        </h1>
+                        {invoice.validUntil && (
+                          <p>Valid through {invoice.validUntil}</p>
+                        )}
+                        {new Date(invoice.date).toLocaleDateString("en-IN")} ·{" "}
+                        {invoice.status}
                         <p>
                           Bill to {invoice.name} · {invoice.contact} ·{" "}
                           {invoice.address}
@@ -1110,21 +1180,46 @@ export default function Home() {
                             price(Math.floor(invoice.tax / 2)) +
                             " · SGST " +
                             price(Math.ceil(invoice.tax / 2))}
-                        <h2>Total {price(invoice.total)}</h2>Paid{" "}
-                        {price(invoice.paid)} · Balance{" "}
-                        {price(
-                          ["Cancelled", "Returned"].includes(invoice.status)
-                            ? 0
-                            : invoice.total - invoice.paid,
-                        )}
-                        {invoice.refund > 0 && (
-                          <> · Refund due {price(invoice.refund)}</>
-                        )}
-                        {invoice.refunded > 0 && (
+                        <h2>Total {price(invoice.total)}</h2>
+                        {invoice.notes?.map((note: Row) => (
+                          <article className="card" key={note.number}>
+                            <h3>Credit note {note.number}</h3>
+                            <p>
+                              {new Date(note.date).toLocaleDateString("en-IN")}{" "}
+                              · {note.reason}
+                            </p>
+                            {note.items.map((line: Row) => (
+                              <p key={line.sku}>
+                                {line.sku} · {line.units} pcs ·{" "}
+                                {price(line.taxable)} + GST {price(line.gst)}
+                              </p>
+                            ))}
+                            <b>Credit {price(note.total)}</b>
+                          </article>
+                        ))}
+                        {!invoice.validUntil && (
                           <>
-                            {" "}
-                            · Refunded {price(invoice.refunded)} ·{" "}
-                            {invoice.refundReference}
+                            Paid {price(invoice.paid)} · Balance{" "}
+                            {price(
+                              ["Cancelled", "Returned"].includes(invoice.status)
+                                ? 0
+                                : Math.max(
+                                    0,
+                                    invoice.total -
+                                      (invoice.credited || 0) -
+                                      invoice.paid,
+                                  ),
+                            )}
+                            {invoice.refund > 0 && (
+                              <> · Refund due {price(invoice.refund)}</>
+                            )}
+                            {invoice.refunded > 0 && (
+                              <>
+                                {" "}
+                                · Refunded {price(invoice.refunded)} ·{" "}
+                                {invoice.refundReference}
+                              </>
+                            )}
                           </>
                         )}
                         <p>{invoice.seller.terms}</p>

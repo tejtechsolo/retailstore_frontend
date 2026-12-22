@@ -24,7 +24,7 @@ export function Customers({
     };
     c.count++;
     if (!["Cancelled", "Returned"].includes(o.status))
-      c.due += o.total - o.paid;
+      c.due += Math.max(0, o.total - (o.credited || 0) - o.paid);
     customers.set(key, c);
   }
   for (const x of entries.filter((e) => e.kind === "customer")) {

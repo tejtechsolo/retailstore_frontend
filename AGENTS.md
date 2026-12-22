@@ -30,3 +30,6 @@ Customer profile editing, search and advisory balance alerts, supplier totals an
 
 ## Warehouse and media milestone
 Warehouse sidebar includes assignment, transfers and batch damage and expiry actions. Image matching accepts individual files or flat ZIP archives. Check SKU matches before confirming replacement. Upload runs per product and shows per-file results. New mobile fixture covers stock assignment and duplicate ZIP rejection.
+
+## Sales workflow milestone
+Implemented printable quotes and credit notes, shipment tracking and partial returns. Sales reports, customer balances and margin reflect credits. Nine fixture browser checks passed at 8900b8b. Combined browser workflow now runs a pinned API revision with disposable MongoDB and generated credentials. Refresh the API pin when testing new contracts. No live credentials or provider calls.
