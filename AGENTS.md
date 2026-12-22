@@ -23,3 +23,6 @@
 
 ## December 22 update
 Backend replica CI passed on 4bcb178 including competing checkouts and staff access revocation. Added stock disposition, external refund recording, invoice balances and a conditional Razorpay button. New Chromium workflow tests mixed quantities and employee actions with API fixtures at 320, 390 and 1366 px. Provider sandbox, end-to-end browser integration with real services and device testing remain pending.
+
+## Classification management
+Added category and brand sidebar pages, linked product counts and suggestions in product forms. Six Chromium checks passed on 63cc408. Added a mobile category regression scenario for the next run. No production deployment.

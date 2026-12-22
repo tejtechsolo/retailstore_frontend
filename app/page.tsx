@@ -1,4 +1,5 @@
 "use client";
+import { Groups } from "./groups";
 import { Payment } from "./payment";
 import { useEffect, useState } from "react";
 import { ShoppingBag, Store, Search, Package, ShieldCheck } from "lucide-react";
@@ -77,7 +78,9 @@ export default function Home() {
     ? ["Inventory", "Movements"]
     : [
         "Dashboard",
-        ...(manager ? ["Products", "Import", "Audit"] : []),
+        ...(manager
+          ? ["Products", "Categories", "Brands", "Import", "Audit"]
+          : []),
         "Inventory",
         "Movements",
         "Suppliers",
@@ -546,8 +549,33 @@ export default function Home() {
                         ))}
                     </>
                   )}
+                  {manager && ["Categories", "Brands"].includes(tab) && (
+                    <Groups
+                      key={tab}
+                      kind={tab === "Categories" ? "category" : "brand"}
+                      labels={
+                        data.labels?.[
+                          tab === "Categories" ? "category" : "brand"
+                        ] || []
+                      }
+                      products={products}
+                      submit={(body, el) =>
+                        run(async () => {
+                          await save("classification", body);
+                          el?.reset();
+                        })
+                      }
+                    />
+                  )}
                   {tab === "Products" && (
                     <>
+                      {["category", "brand"].map((k) => (
+                        <datalist key={k} id={k + "-options"}>
+                          {data.labels?.[k]?.map((v: string) => (
+                            <option key={v} value={v} />
+                          ))}
+                        </datalist>
+                      ))}
                       <button onClick={() => D({ key: crypto.randomUUID() })}>
                         Add product
                       </button>
@@ -582,6 +610,11 @@ export default function Home() {
                                 {fields[i]}
                                 <input
                                   name={k}
+                                  list={
+                                    i === 2 || i === 3
+                                      ? k + "-options"
+                                      : undefined
+                                  }
                                   readOnly={!!edit._id && i === 0}
                                   defaultValue={values(edit)[i]}
                                   type={

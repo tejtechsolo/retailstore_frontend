@@ -86,3 +86,34 @@ for (const width of [320, 390, 1366]) {
     });
   });
 }
+
+test("mobile admin protects linked categories and creates a new one", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const category = ["Food"];
+  await page.route("**/api/**", (route) => {
+    if (route.request().url().endsWith("/classification")) {
+      category.push(route.request().postDataJSON().name);
+      return route.fulfill({ json: { ok: true } });
+    }
+    return route.fulfill({
+      json: {
+        role: "tenant_admin",
+        name: "Admin",
+        labels: { category },
+        products: [{ ...item, stock: 10, low: 2, purchasePaise: 200 }],
+        moves: [],
+        events: [],
+        entries: [],
+      },
+    });
+  });
+  await page.goto("/#admin");
+  await page.getByLabel("Section").selectOption({ label: "Categories" });
+  await expect(page.getByRole("button", { name: "Delete" })).toBeDisabled();
+  await page.getByLabel("New category").fill("Staples");
+  await page.getByRole("button", { name: "Add category" }).click();
+  await expect(page.getByText("Staples", { exact: true })).toBeVisible();
+  await fits(page);
+});
