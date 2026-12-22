@@ -34,7 +34,7 @@ let browser;
 try {
   for (let i = 0; i < 40; i++) {
     if (
-      await fetch(origin + "/api/catalog")
+      await fetch("http://127.0.0.1:4000/health")
         .then((r) => r.ok)
         .catch(() => false)
     )
@@ -55,7 +55,7 @@ try {
   const section = (label) => page.getByLabel("Section").selectOption({ label });
   await page.goto(origin + "/#admin");
   await page.locator("section[aria-busy=false] .login").waitFor();
-  await page.getByRole("alert").waitFor();
+  await page.getByText("Sign in required", { exact: true }).waitFor();
   await fill("Registered name", "Operator");
   await fill("Work email", "operator@example.invalid");
   await fill("Password", password);

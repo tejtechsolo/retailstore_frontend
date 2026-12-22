@@ -211,13 +211,11 @@ test("warehouse assignment and image ZIP preview on mobile", async ({
     "base64",
   );
   const upload = (files: Record<string, Uint8Array>) =>
-    page
-      .getByLabel("Product images")
-      .setInputFiles({
-        name: "catalog.zip",
-        mimeType: "application/zip",
-        buffer: Buffer.from(zipSync(files)),
-      });
+    page.getByLabel("Product images").setInputFiles({
+      name: "catalog.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from(zipSync(files)),
+    });
   await upload({ "chips.png": img, "CHIPS.jpg": img });
   await expect(page.getByText(/Duplicate SKU/)).toBeVisible();
   expect(uploads).toBe(0);
@@ -225,5 +223,27 @@ test("warehouse assignment and image ZIP preview on mobile", async ({
   await page.getByText(/Replace images/).click();
   await expect(page.getByText(/Processed 1 of 1/)).toBeVisible();
   expect(uploads).toBe(1);
+  await fits(page);
+});
+
+test("wishlist persists in this browser and quantity tiers apply", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.route("**/api/catalog", (r) =>
+    r.fulfill({
+      json: {
+        products: [
+          { ...item, percent: 10, tiers: [{ minimum: 7, price: 360 }] },
+        ],
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.getByText("♡ Save", { exact: true }).click();
+  await page.reload();
+  await page.getByText("Wishlist · 1").click();
+  await page.getByLabel("pieces", { exact: true }).fill("7");
+  await expect(page.getByText(/Review cart/)).toContainText("₹25.20");
   await fits(page);
 });

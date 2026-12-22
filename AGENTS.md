@@ -33,3 +33,6 @@ Warehouse sidebar includes assignment, transfers and batch damage and expiry act
 
 ## Sales workflow milestone
 Implemented printable quotes and credit notes, shipment tracking and partial returns. Sales reports, customer balances and margin reflect credits. Nine fixture browser checks passed at 8900b8b. Combined browser workflow now runs a pinned API revision with disposable MongoDB and generated credentials. Refresh the API pin when testing new contracts. No live credentials or provider calls.
+
+## Storefront milestone
+Added browser-local wishlist, customer email sign-in and account history when SMTP is configured, plus quantity tiers and scheduled promotion controls. API b9054e2 passed all 14 tests with mock email. First combined browser run stopped at an ambiguous alert selector. Scoped it to the sign-in message and updated the API pin. Check workflow before release.

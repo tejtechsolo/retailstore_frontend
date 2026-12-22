@@ -1,4 +1,5 @@
 "use client";
+import { Shopper, Pricing } from "./shopper";
 import { Quotations, Fulfilment } from "./fulfilment";
 import { Images } from "./images";
 import { Warehouse } from "./warehouses";
@@ -63,6 +64,8 @@ export default function Home() {
     [busy, B] = useState(false),
     [edit, D] = useState<Row | null>(null),
     [login, L] = useState<Row>({}),
+    [saved, F] = useState<string[]>([]),
+    [onlySaved, showSaved] = useState(false),
     [cart, K] = useState<Row>({}),
     [receipt, R] = useState<Row>(),
     [preview, P] = useState<Row>(),
@@ -83,7 +86,15 @@ export default function Home() {
     : [
         "Dashboard",
         ...(manager
-          ? ["Products", "Categories", "Brands", "Images", "Import", "Audit"]
+          ? [
+              "Products",
+              "Categories",
+              "Brands",
+              "Pricing",
+              "Images",
+              "Import",
+              "Audit",
+            ]
           : []),
         "Inventory",
         "Warehouses",
@@ -141,6 +152,10 @@ export default function Home() {
       L({});
       run(() => load(a));
     };
+    try {
+      const skus = JSON.parse(localStorage.getItem("savedSkus") || "[]");
+      if (Array.isArray(skus)) F(skus.filter((x) => typeof x === "string"));
+    } catch {}
     open();
     window.addEventListener("hashchange", open);
     U(crypto.randomUUID());
@@ -169,6 +184,7 @@ export default function Home() {
   );
   const filtered = products.filter(
     (p) =>
+      (admin || !onlySaved || saved.includes(p.sku)) &&
       (!cat || cat === p.category) &&
       [p.name, p.brand, p.category, p.sku]
         .join(" ")
@@ -185,7 +201,11 @@ export default function Home() {
             pieces,
             amount:
               cases * (cases >= p.bulkCases ? p.wholesalePaise : p.casePaise) +
-              pieces * p.retailPaise,
+              pieces *
+                (p.tiers || []).reduce(
+                  (v: number, t: Row) => (pieces >= t.minimum ? t.price : v),
+                  p.retailPaise,
+                ),
           },
         ]
       : [];
@@ -340,7 +360,18 @@ export default function Home() {
                       checkout.
                     </p>
                   </div>
-                  {search}
+                  {data.customerLogin && <Shopper />}
+                  <div className="title">
+                    {search}
+                    <button
+                      aria-pressed={onlySaved}
+                      onClick={() => showSaved(!onlySaved)}
+                    >
+                      {onlySaved
+                        ? "All products"
+                        : "Wishlist · " + saved.length}
+                    </button>
+                  </div>
                   <div className="grid">
                     {filtered.map((p) => (
                       <article className="card" key={p.sku}>
@@ -349,6 +380,36 @@ export default function Home() {
                           {p.category} · {p.sku}
                         </small>
                         <h3>{p.name}</h3>
+                        <button
+                          className="save-item"
+                          aria-pressed={saved.includes(p.sku)}
+                          onClick={() => {
+                            const next = saved.includes(p.sku)
+                              ? saved.filter((x) => x !== p.sku)
+                              : [...saved, p.sku];
+                            F(next);
+                            try {
+                              localStorage.setItem(
+                                "savedSkus",
+                                JSON.stringify(next),
+                              );
+                            } catch {
+                              E("Wishlist saved for this session only");
+                            }
+                          }}
+                        >
+                          {saved.includes(p.sku) ? "♥ Saved" : "♡ Save"}
+                        </button>
+                        {p.percent > 0 && (
+                          <p className="offer">
+                            {p.percent}% off · Prices include discount
+                          </p>
+                        )}
+                        {p.tiers?.map((t: Row) => (
+                          <small key={t.minimum}>
+                            {t.minimum}+ loose pieces · {price(t.price)} each
+                          </small>
+                        ))}
                         <strong>{price(p.retailPaise)} / piece</strong>
                         <p>
                           {price(p.casePaise)} per case of {p.piecesPerCase}
@@ -804,6 +865,24 @@ export default function Home() {
                             </form>
                           )}
                         </article>
+                      ))}
+                    </>
+                  )}
+                  {tab === "Pricing" && manager && (
+                    <>
+                      {search}
+                      <p>
+                        Quantity tiers apply to loose pieces. Enter increasing
+                        quantities and decreasing unit prices. Promotions apply
+                        to all prices on the selected UTC dates. Set zero to
+                        turn off.
+                      </p>
+                      {filtered.map((p) => (
+                        <Pricing
+                          key={p._id + p.updatedAt}
+                          product={p}
+                          submit={(b) => run(() => save("pricing", b))}
+                        />
                       ))}
                     </>
                   )}

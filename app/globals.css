@@ -345,3 +345,27 @@ article > * {
     padding: 9px 8px;
   }
 }
+details {
+  background: white;
+  border: 1px solid #dfe7e2;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 12px 0;
+  max-width: 100%;
+}
+summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.save-item {
+  background: #edf4ed;
+  color: #155544;
+  font-size: 14px;
+  display: block;
+  padding: 8px 12px;
+  margin: 0 0 10px;
+}
+.offer {
+  color: #93441e;
+  font-weight: 700;
+}
