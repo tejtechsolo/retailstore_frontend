@@ -117,3 +117,49 @@ test("mobile admin protects linked categories and creates a new one", async ({
   await expect(page.getByText("Staples", { exact: true })).toBeVisible();
   await fits(page);
 });
+test("mobile account balances and payment references", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  const entries: any[] = [
+    {
+      _id: "p",
+      kind: "purchase",
+      key: "test",
+      updatedAt: "v1",
+      data: {
+        supplier: "Company",
+        sku: "CHIPS",
+        status: "Received",
+        cost: 500,
+        pieces: 4,
+      },
+    },
+  ];
+  await page.route("**/api/**", (route) => {
+    if (route.request().url().endsWith("/business")) {
+      const data = route.request().postDataJSON();
+      if (data.kind === "customer")
+        entries.push({ kind: "customer", _id: "buyer", data });
+      else entries[0].data.paid = data.payment;
+      return route.fulfill({ json: { ok: true } });
+    }
+    return route.fulfill({
+      json: { role: "manager", name: "Manager", products: [], entries },
+    });
+  });
+  await page.goto("/#admin");
+  const section = page.getByLabel("Section");
+  await section.selectOption({ label: "Customers" });
+  await page.getByText("Add customer").click();
+  await page.getByLabel("Name", { exact: true }).fill("Buyer");
+  await page.getByLabel("Phone or email").fill("buyer@example.invalid");
+  await page.getByLabel("Address", { exact: true }).fill("City");
+  await page.getByText("Save customer").click();
+  await expect(page.getByText("Buyer", { exact: true })).toBeVisible();
+  await fits(page);
+  await section.selectOption({ label: "Purchases" });
+  await page.getByLabel("Paid ₹").fill("12");
+  await page.getByLabel("Payment reference").fill("AB1");
+  await page.getByText("Record supplier payment").click();
+  await expect(page.getByText(/Due ₹8.00/)).toBeVisible();
+  await fits(page);
+});

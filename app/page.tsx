@@ -1,4 +1,5 @@
 "use client";
+import { Customers, SupplierPayment } from "./accounts";
 import { Groups } from "./groups";
 import { Payment } from "./payment";
 import { useEffect, useState } from "react";
@@ -152,6 +153,11 @@ export default function Home() {
     await load(true);
     E("Saved");
   }
+  const recordPayment = (body: Row, done: () => void) =>
+    run(async () => {
+      await save("business", body);
+      done();
+    });
   const versions = Object.fromEntries(
     products.map((p) => [p.sku, p.updatedAt]),
   );
@@ -851,6 +857,25 @@ export default function Home() {
                       {suppliers.map((x) => (
                         <article key={x.key}>
                           {x.key} · {x.data.name} · {x.data.contact}
+                          <strong>
+                            Due{" "}
+                            {price(
+                              entries
+                                .filter(
+                                  (e) =>
+                                    e.kind === "purchase" &&
+                                    e.data.status === "Received" &&
+                                    e.data.supplier === x.key,
+                                )
+                                .reduce(
+                                  (sum, e) =>
+                                    sum +
+                                    e.data.cost * e.data.pieces -
+                                    (e.data.paid || 0),
+                                  0,
+                                ),
+                            )}
+                          </strong>
                         </article>
                       ))}
                     </>
@@ -900,22 +925,25 @@ export default function Home() {
                             {x.data.supplier} · {x.data.sku} × {x.data.pieces} ·{" "}
                             {price(x.data.cost * x.data.pieces)} ·{" "}
                             {x.data.status}
+                            {x.data.status === "Received" && (
+                              <SupplierPayment
+                                record={x}
+                                submit={recordPayment}
+                              />
+                            )}
                             {x.data.status === "Ordered" &&
                               status({ id: x._id }, "Received")}
                           </article>
                         ))}
                     </>
                   )}
-                  {tab === "Customers" &&
-                    Array.from(
-                      new Map(orders.map((x) => [x.contact, x])).values(),
-                    ).map((x) => (
-                      <article key={x.contact}>
-                        {x.name} · {x.contact} · {x.address} ·{" "}
-                        {orders.filter((o) => o.contact === x.contact).length}{" "}
-                        orders
-                      </article>
-                    ))}
+                  {tab === "Customers" && (
+                    <Customers
+                      entries={entries}
+                      orders={orders}
+                      submit={recordPayment}
+                    />
+                  )}
                   {tab === "Orders" && (
                     <>
                       <input
