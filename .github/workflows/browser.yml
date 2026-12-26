@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: tejtechsolo/retailstore_backend
-          ref: cdbea70f05bf042d07c2079dca8deeb4f3f3f5c1
+          ref: 6bb963363cbd071e4ad041cccb9823a66abb9f3c
           path: integration-api
           persist-credentials: false
       - run: npm ci --ignore-scripts --prefix integration-api

@@ -12,11 +12,11 @@
 ## Development milestone (not deployed)
 - Connected Next.js workspace and shop to Express /api via rewrite. Products and archiving, SKU validation, XLSX/CSV create/update preview, inventory adjustments, history, suppliers and receiving, case/piece orders, tracking, payment ledger, return status, reports and browser-print invoice.
 - Configured tenant per server. Staff provisioning limited to super_admin. Password + mandatory TOTP, optional SMTP. Keep the designated owner in deployment configuration, never in public code.
-- Preserve atomic audit and movement writes. Only allowlisted fields may be logged. No credentials or one-time codes. Audit UI/export shows latest 500. Extend before/after coverage and add independent tamper protection and retention policy.
+- Preserve atomic audit and movement writes. Only allowlisted fields may be logged. No credentials or one-time codes. Audit UI supports cursor paging, export and before/after snapshots; new events form a signed chain. Keep independent checkpoints and define retention before release.
 ## Verification and remaining work
 - Warehouse lots, pricing tiers, image upload, ZIP matching, quotations, partial returns, credit notes, shipment references, shopper accounts, saved items and promotions implemented. API tests passed on b9054e2 with disposable MongoDB, simulated SMTP and simulated gateway responses.
 - For release, check the latest Actions runs and the API reference pinned in the browser workflow. Verify enrollment with a phone and real email, payment test mode, external webhook routing, mobile accessibility, backups, audit retention, permissions and invoice compliance in staging. No production deployment.
-- Shipment booking and refund transfers remain external. Wishlist is specific to the browser. Credit alerts are advisory. Automated tenant provisioning is deferred. Never change existing demo or production data without approval.
+- A signed courier-status adapter, opt-in gateway refunds, account wishlist, credit ceilings and private tenant setup CLI are implemented. Live carrier booking, provider onboarding, and automated multi-tenant control plane remain release prerequisites or future scope. Never change existing demo or production data without approval.
 
 ## December 22 update
 Backend replica CI passed on 4bcb178 including competing checkouts and staff access revocation. Added stock disposition, external refund recording, invoice balances and a conditional Razorpay button. New Chromium workflow tests mixed quantities and employee actions with API fixtures at 320, 390 and 1366 px. Provider sandbox, end-to-end browser integration with real services and device testing remain pending.
@@ -43,3 +43,6 @@ cb6869b passed 10 Chromium fixtures, two import parser checks and the combined N
 Credit ceilings may be enabled per verified customer profile, with dispatch blocked until outstanding obligations fit the ceiling. Audit page supports paging, exact action filter, export with digests, and super-admin integrity verification. Staff credential resets revoke old sessions and require a new authenticator QR. Paid order receipts require a reference. Quotation conversion reserves stock exactly once; tracking key is shared privately. Optional gateway refund action uses stored operation identity, and shows pending/processed/failed state. Combined browser CI is extended to verify these workflows. Production activation remains separate.
 
 Account wishlist sync uses the separate customer session and keeps the guest browser list separate. Courier status is displayed from the signed adapter events. Added mobile fixture for signed-in wishlist persistence and the audit verification panel. Latest combined CI pins backend cdbea70; check the run result before release.
+
+## December 26 verified release candidate
+GitHub Actions run 51961406545 passed all 11 Chromium fixture tests, two import tests, and the combined Next.js, Express and MongoDB workflow at 5e67cfe. The backend separately passed all 17 tests at a83e3f3. The integration workflow is repinned to backend 6bb9633. Deployment and real-device/provider acceptance are not yet performed.
