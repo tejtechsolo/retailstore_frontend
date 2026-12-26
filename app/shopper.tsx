@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, price, Row } from "./data";
-export function Shopper() {
+export function Shopper({onAccount}:{onAccount:(data:Row)=>void}) {
   const [buyer, set] = useState<Row>(),
     [email, E] = useState(""),
     [error, M] = useState(""),
@@ -16,7 +16,7 @@ export function Shopper() {
       B(false);
     }
   }
-  const refresh = async () => set(await api("customer"));
+  const refresh = async () => {const data=await api("customer");set(data);onAccount(data)};
   useEffect(() => {
     void run(refresh);
   }, []);
@@ -37,6 +37,7 @@ export function Shopper() {
               run(async () => {
                 await api("customer/logout", {});
                 set({ signedIn: false });
+                onAccount({signedIn:false});
                 E("");
               })
             }
@@ -52,7 +53,7 @@ export function Shopper() {
               {new Date(o.date).toLocaleDateString("en-IN")} · {price(o.total)}
               {o.shipment && (
                 <span>
-                  {o.shipment.carrier} · {o.shipment.tracking}
+                  {o.shipment.carrier} · {o.shipment.tracking} {o.shipment.deliveryStatus||""}
                 </span>
               )}
               {o.refund > 0 && <span>Refund due {price(o.refund)}</span>}

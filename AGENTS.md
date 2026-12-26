@@ -38,3 +38,8 @@ Added browser-local wishlist, customer email sign-in and account history when SM
 
 ## Integrated verification
 cb6869b passed 10 Chromium fixtures, two import parser checks and the combined Next/Express/MongoDB test including enrollment through partial credit. Upgraded transitive Excel dependencies and externalized the server-side package in Next. Local dependency audit reported zero known production findings. The latest workflow now checks browser Excel export and duplicate rejection and pins backend 5eb20ab.
+
+## December 26 release hardening
+Credit ceilings may be enabled per verified customer profile, with dispatch blocked until outstanding obligations fit the ceiling. Audit page supports paging, exact action filter, export with digests, and super-admin integrity verification. Staff credential resets revoke old sessions and require a new authenticator QR. Paid order receipts require a reference. Quotation conversion reserves stock exactly once; tracking key is shared privately. Optional gateway refund action uses stored operation identity, and shows pending/processed/failed state. Combined browser CI is extended to verify these workflows. Production activation remains separate.
+
+Account wishlist sync uses the separate customer session and keeps the guest browser list separate. Courier status is displayed from the signed adapter events. Added mobile fixture for signed-in wishlist persistence and the audit verification panel. Latest combined CI pins backend cdbea70; check the run result before release.

@@ -138,6 +138,32 @@ try {
     ),
     true,
   );
+  await section("Audit");
+  await click("Verify audit integrity");
+  await page.getByText("Signed audit chain verified",{exact:true}).waitFor();
+  await section("Customers");
+  await page.getByRole("button",{name:"Create profile"}).click();
+  await page.getByLabel("Credit ceiling ₹").fill("0");
+  await page.getByLabel("Enforce credit ceiling at dispatch").check();
+  await click("Save customer");
+  await section("Quotations");
+  await click("Convert to order");
+  await page.getByText(/Converted to SS-/).waitFor();
+  await section("Orders");
+  const converted=page.locator("article").filter({hasText:"SS-000002"});
+  await converted.getByRole("button",{name:"Confirmed",exact:true}).click();
+  await converted.getByLabel("Carrier").fill("Local");
+  await converted.getByLabel("Tracking number").fill("QUOTE1");
+  await converted.getByRole("button",{name:"Mark shipped"}).click();
+  await page.getByText(/Customer credit limit exceeded/).waitFor();
+  await converted.getByLabel("Payment received ₹").fill("5");
+  await converted.getByLabel("Payment receipt reference").fill("PAY-1");
+  await converted.getByRole("button",{name:"Record payment"}).click();
+  await converted.getByRole("button",{name:"Mark shipped"}).click();
+  await converted.getByText(/Shipped/).first().waitFor();
+  await section("Audit");
+  await click("Verify audit integrity");
+  await page.getByText("Signed audit chain verified",{exact:true}).waitFor();
   console.log(
     "Integrated staff enrollment, quotation, guest sale, shipping, credit note and inventory passed",
   );

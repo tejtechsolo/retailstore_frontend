@@ -247,3 +247,33 @@ test("wishlist persists in this browser and quantity tiers apply", async ({
   await expect(page.getByText(/Review cart/)).toContainText("₹25.20");
   await fits(page);
 });
+
+test("signed customer wishlist uses account storage and audit panel verifies integrity",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  let wishlist:string[]=[];
+  await page.route("**/api/**",route=>{
+    const url=new URL(route.request().url());
+    if(url.pathname==="/api/catalog")return route.fulfill({json:{products:[item],customerLogin:true}});
+    if(url.pathname==="/api/customer")return route.fulfill({json:{signedIn:true,email:"buyer@example.invalid",orders:[],wishlist}});
+    if(url.pathname==="/api/customer/wishlist"){
+      const {sku,saved}=route.request().postDataJSON();
+      wishlist=saved?[sku]:[];
+      return route.fulfill({json:{wishlist}});
+    }
+    if(url.pathname==="/api/audit")return route.fulfill({json:{events:[{_id:"event",action:"product.create",sequence:1,outcome:"success",occurredAt:"2026-12-25T10:00:00Z",changes:[{field:"stock",before:0,after:7}]}],next:null}});
+    if(url.pathname==="/api/audit/verify")return route.fulfill({json:{valid:true,checked:1,legacy:0}});
+    return route.fulfill({json:{role:"super_admin",name:"Owner",products:[],entries:[],events:[],moves:[],staff:[],settings:{}}});
+  });
+  await page.goto("/");
+  await page.getByText(/My orders · buyer/).waitFor();
+  await page.getByText("♡ Save",{exact:true}).click();
+  await expect(page.getByText("Wishlist · 1")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Wishlist · 1")).toBeVisible();
+  await page.goto("/#admin");
+  await page.getByLabel("Section").selectOption({label:"Audit"});
+  await page.getByText("Verify audit integrity").click();
+  await expect(page.getByText("Signed audit chain verified")).toBeVisible();
+  await expect(page.getByText("Signed sequence 1")).toBeVisible();
+  await fits(page);
+});

@@ -21,14 +21,16 @@ export function Customers({
       contact: key,
       due: 0,
       count: 0,
+      dispatchedDue: 0,
     };
     c.count++;
     if (!["Cancelled", "Returned"].includes(o.status))
       c.due += Math.max(0, o.total - (o.credited || 0) - o.paid);
+    if (["Shipped","Delivered"].includes(o.status)) c.dispatchedDue += Math.max(0,o.total-(o.credited||0)-o.paid);
     customers.set(key, c);
   }
   for (const x of entries.filter((e) => e.kind === "customer")) {
-    const c = customers.get(x.data.contact) || { count: 0, due: 0 };
+    const c = customers.get(x.data.contact) || { count: 0, due: 0, dispatchedDue:0 };
     customers.set(x.data.contact, { ...c, ...x.data, id: x._id });
   }
   return (
@@ -56,6 +58,7 @@ export function Customers({
                 contact: f.get("contact"),
                 address: f.get("address"),
                 limit: Math.round(Number(f.get("limit")) * 100),
+                enforceCredit: f.has("enforceCredit"),
               },
               () => edit(undefined),
             );
@@ -79,7 +82,7 @@ export function Customers({
             <input name="address" required defaultValue={active.address} />
           </label>
           <label>
-            Credit alert ₹
+            Credit ceiling ₹
             <input
               name="limit"
               min="0"
@@ -89,6 +92,7 @@ export function Customers({
               defaultValue={(active.limit || 0) / 100}
             />
           </label>
+          <label><input type="checkbox" name="enforceCredit" defaultChecked={!!active.enforceCredit}/> Enforce credit ceiling at dispatch</label>
           <button>Save customer</button>
           <button type="button" onClick={() => edit(undefined)}>
             Cancel
@@ -96,8 +100,7 @@ export function Customers({
         </form>
       )}
       <p>
-        Balances group orders by contact. Credit alerts are advisory. Set zero
-        to disable.
+        Balances group orders by contact. Enable enforcement to block unpaid dispatches over the ceiling. Zero with enforcement requires full payment.
       </p>
       {Array.from(customers.values())
         .filter((c) =>
@@ -115,10 +118,10 @@ export function Customers({
             </div>
             <div>
               {c.count} orders · Due {price(c.due)}
-              {c.limit > 0 && (
+              {(c.limit > 0 || c.enforceCredit) && (
                 <small>
-                  Alert at {price(c.limit)}{" "}
-                  {c.due >= c.limit && " · Limit reached"}
+                  {c.enforceCredit?"Enforced limit":"Alert at"} {price(c.limit)} · Dispatched due {price(c.dispatchedDue)}
+                  {c.dispatchedDue >= c.limit && " · Limit reached"}
                 </small>
               )}
             </div>

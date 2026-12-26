@@ -12,7 +12,7 @@ export function Fulfilment({
     <div>
       {x.shipment && (
         <p>
-          {x.shipment.carrier} · {x.shipment.tracking}
+          {x.shipment.carrier} · {x.shipment.tracking} {x.shipment.deliveryStatus||""}
         </p>
       )}
       {["Confirmed", "Shipped"].includes(x.status) && (
@@ -108,6 +108,7 @@ export function Quotations({
   open: (x: Row) => void;
 }) {
   const [count, setCount] = useState(1);
+  const [tracking,setTracking]=useState("");
   return (
     <>
       <p>
@@ -220,13 +221,17 @@ export function Quotations({
         )}
         <button>Save quotation</button>
       </form>
+      {tracking&&<article role="status"><div><b>Order created</b><p>Private tracking key · {tracking}</p><small>Share privately with the customer.</small></div><button onClick={()=>navigator.clipboard.writeText(tracking)}>Copy tracking key</button></article>}
       {entries
         .filter((x) => x.kind === "quotation")
-        .map(({ data: x }) => (
+        .map(({ data: x, _id }) => (
           <article key={x.number}>
             {x.number} · {x.name} · {price(x.total)} · Valid through{" "}
             {x.validUntil}
             <button onClick={() => open(x)}>View quotation</button>
+            {x.status==="Converted"&&<small>Converted to {x.convertedOrder}</small>}
+            {x.status==="Quotation"&&x.validUntil>=new Date().toISOString().slice(0,10)&&
+              <button onClick={()=>{if(!confirm("Convert quotation and reserve stock?"))return;const reference=crypto.randomUUID();submit({kind:"convertQuotation",id:_id,reference},()=>setTracking(reference))}}>Convert to order</button>}
           </article>
         ))}
     </>

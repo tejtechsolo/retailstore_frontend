@@ -1,4 +1,5 @@
 "use client";
+import { AuditHistory, StaffReset } from "./audit";
 import { Shopper, Pricing } from "./shopper";
 import { Quotations, Fulfilment } from "./fulfilment";
 import { Images } from "./images";
@@ -64,7 +65,8 @@ export default function Home() {
     [busy, B] = useState(false),
     [edit, D] = useState<Row | null>(null),
     [login, L] = useState<Row>({}),
-    [saved, F] = useState<string[]>([]),
+    [guestSaved, F] = useState<string[]>([]),
+    [accountSaved, setAccountSaved] = useState<string[]|null>(null),
     [onlySaved, showSaved] = useState(false),
     [cart, K] = useState<Row>({}),
     [receipt, R] = useState<Row>(),
@@ -76,8 +78,9 @@ export default function Home() {
     entries: Row[] = data.entries || [],
     orders = entries
       .filter((x) => x.kind === "order")
-      .map((x) => ({ ...x.data, id: x._id })),
+      .map((x) => ({ ...x.data, id: x._id, updatedAt:x.updatedAt })),
     suppliers = entries.filter((x) => x.kind === "supplier");
+  const saved = accountSaved ?? guestSaved;
   const root = data.role === "super_admin",
     manager = root || data.role === "tenant_admin",
     staff = data.role === "employee";
@@ -360,7 +363,7 @@ export default function Home() {
                       checkout.
                     </p>
                   </div>
-                  {data.customerLogin && <Shopper />}
+                  {data.customerLogin && <Shopper onAccount={data=>setAccountSaved(data.signedIn?data.wishlist||[]:null)} />}
                   <div className="title">
                     {search}
                     <button
@@ -383,7 +386,12 @@ export default function Home() {
                         <button
                           className="save-item"
                           aria-pressed={saved.includes(p.sku)}
+                          disabled={busy}
                           onClick={() => {
+                            if(accountSaved!==null){
+                              run(async()=>setAccountSaved((await api("customer/wishlist",{sku:p.sku,saved:!saved.includes(p.sku)})).wishlist));
+                              return;
+                            }
                             const next = saved.includes(p.sku)
                               ? saved.filter((x) => x !== p.sku)
                               : [...saved, p.sku];
@@ -1127,6 +1135,8 @@ export default function Home() {
                                 {x.status} · {price(x.total)} · Paid{" "}
                                 {price(x.paid)}
                               </p>
+                              {x.payments?.map((p:Row)=><small key={p.reference}>{p.reference} · {price(p.amount)}</small>)}
+                              {x.refunds?.map((p:Row)=><small key={p.reference}>Refund {p.reference} · {price(p.amount)}</small>)}
                               {x.refund > 0 && (
                                 <p>Refund due {price(x.refund)}</p>
                               )}
@@ -1142,7 +1152,9 @@ export default function Home() {
                                 x.paid < x.total - (x.credited || 0) && (
                                   <p>Online payment initiated</p>
                                 )}
-                              {x.refund > 0 && manager && (
+                              {x.gatewayRefunds?.map((g:Row)=><small key={g.receipt}>Online refund · {price(g.amount)} · {g.status}{g.id?" · "+g.id:""}</small>)}
+                              {manager&&x.paymentId&&(data.gatewayRefunds||x.gatewayRefunds?.some((g:Row)=>["starting","pending"].includes(g.status)))&&x.refund>0&&!x.gatewayRefunds?.some((g:Row)=>g.status==="failed")&&<button onClick={()=>{const pending=x.gatewayRefunds?.some((g:Row)=>["starting","pending"].includes(g.status));if(pending||confirm("Submit the eligible refund to the original payment method?"))run(()=>save("pay/refund",{id:x.id,version:x.updatedAt}))}}>{x.gatewayRefunds?.some((g:Row)=>["starting","pending"].includes(g.status))?"Check / retry online refund":"Refund online"}</button>}
+                              {x.refund > 0 && manager && !x.gatewayRefunds?.some((g:Row)=>["starting","pending"].includes(g.status)) && (
                                 <form
                                   onSubmit={(e) => {
                                     const b = form(e);
@@ -1195,6 +1207,7 @@ export default function Home() {
                                         payment: Math.round(
                                           Number(f.amount) * 100,
                                         ),
+                                        reference:f.reference,
                                       }),
                                     );
                                   }}
@@ -1204,6 +1217,7 @@ export default function Home() {
                                     type="number"
                                     name="amount"
                                   />
+                                  <Input label="Payment receipt reference" name="reference"/>
                                   <button>Record payment</button>
                                 </form>
                               )}
@@ -1366,6 +1380,7 @@ export default function Home() {
                               >
                                 {x.active ? "Disable" : "Enable"}
                               </button>
+                              <StaffReset id={x._id} submit={(body,done)=>run(async()=>{await save("staff/reset",body);done()})}/>
                             </>
                           )}
                         </article>
@@ -1411,43 +1426,15 @@ export default function Home() {
                       <button>Save settings</button>
                     </form>
                   )}
-                  {["Audit", "Movements"].includes(tab) && (
+                  {tab==="Audit"&&<AuditHistory root={root}/>}
+                  {tab==="Movements" && (
                     <>
                       <input
                         placeholder="Filter by action, record or actor"
                         value={q}
                         onChange={(e) => Q(e.target.value)}
                       />
-                      {tab === "Audit" && (
-                        <button
-                          onClick={() =>
-                            run(() =>
-                              download(
-                                "audit",
-                                [
-                                  "Time",
-                                  "Actor",
-                                  "Action",
-                                  "Outcome",
-                                  "Record",
-                                  "Changes",
-                                ],
-                                data.events.map((x: Row) => [
-                                  x.occurredAt,
-                                  x.actorId,
-                                  x.action,
-                                  x.outcome,
-                                  x.resourceId,
-                                  JSON.stringify(x.changes),
-                                ]),
-                              ),
-                            )
-                          }
-                        >
-                          Export latest 500
-                        </button>
-                      )}
-                      {(tab === "Audit" ? data.events : data.moves)
+                      {(data.moves||[])
                         .filter((x: Row) =>
                           JSON.stringify(x)
                             .toLowerCase()

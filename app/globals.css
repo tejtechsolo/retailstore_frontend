@@ -369,3 +369,12 @@ summary {
   color: #93441e;
   font-weight: 700;
 }
+.audit-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #f3f6f4;
+  border-radius: 8px;
+  padding: 10px;
+  max-width: 100%;
+  font-size: .82rem;
+}
