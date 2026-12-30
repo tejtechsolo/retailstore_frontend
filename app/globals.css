@@ -378,3 +378,56 @@ summary {
   max-width: 100%;
   font-size: .82rem;
 }
+
+/* Published storefront theme and CMS workspace. Values are validated on the server. */
+.site-frame{min-height:100vh;font-family:var(--site-font,system-ui)}
+.site-frame header,.site-frame .hero,.site-footer{background:var(--site-primary,#103c31)}
+.site-frame button:not(.cms-secondary):not(.cms-tab-active){background-color:var(--site-primary,#155544)}
+.site-frame header button,.site-frame .hero small,.site-frame .active{background:var(--site-accent,#dbf68a)!important;color:#123528}
+.site-brand{min-width:0}.site-brand img{width:auto;height:40px;max-width:110px;margin:0;background:none;object-fit:contain}
+.site-announcement{background:var(--site-accent,#dbf68a);color:#123528;text-align:center;padding:8px 5vw;font-weight:650}
+.site-announcement a{justify-content:center}
+.cms-hero,.cms-banner{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:center;margin:0 0 16px}
+.cms-hero:has(>img),.cms-banner:has(>img){grid-template-columns:minmax(0,1fr) minmax(0,.9fr)}
+.cms-hero>img,.cms-banner>img{height:auto;max-height:340px;object-fit:contain;margin:0;background:transparent}
+.cms-banner,.cms-highlight{background:white;border:1px solid #dfe7e2;border-radius:16px;padding:clamp(16px,3vw,32px);margin:12px 0}
+.cms-home p,.cms-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+.cms-cta{display:inline-flex;background:var(--site-accent,#dbf68a);color:#123528;padding:10px 15px;border-radius:10px}
+.cms-slider nav{justify-content:center}
+.cms-featured{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px}
+.cms-featured button{flex-direction:column;align-items:flex-start;text-align:left;padding:12px;min-width:0}
+.cms-featured img{height:130px;margin:0}
+.site-footer{color:white;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:20px;padding:32px 5vw}
+.site-footer>div{max-width:650px}.site-footer nav{gap:16px}
+.cms-page{display:block;max-width:900px;margin:0 auto;min-height:280px}
+.cms-page>img{max-height:400px;height:auto;object-fit:contain}
+.cms-shell{max-width:100%;min-width:0}
+.cms-top{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px}
+.cms-tabs{padding:8px 0;margin-bottom:10px;gap:4px}
+.cms-secondary{background:white;color:#15382e;border:1px solid #d2dcd7}
+.cms-tab-active{background:#103c31;color:white}
+.cms-fieldset{min-width:0;border:1px solid #dfe7e2;border-radius:15px;padding:clamp(10px,2vw,20px);margin:0;background:#f7faf8}
+.cms-fieldset legend{padding:0 8px;font-weight:700}
+.cms-card,.cms-block{display:block;border:1px solid #dfe7e2;border-radius:12px;background:white;padding:14px;margin:10px 0;min-width:0}
+.cms-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.cms-card label,.cms-block label,.cms-fieldset>label{display:block;margin:9px 0;min-width:0}
+.cms-card input:not([type=checkbox]),.cms-fieldset textarea,.cms-fieldset select{width:100%;font:inherit}
+.cms-fieldset textarea{min-height:100px;border:1px solid #d2dcd7;border-radius:10px;padding:12px;color:inherit;background:white;display:block;margin-top:5px;resize:vertical}
+.cms-toggle{display:flex!important;gap:7px;align-items:center;text-transform:none}
+.cms-toggle input{width:auto!important}
+.cms-help{font-size:14px;color:#52675f}
+.cms-item-actions{gap:4px;margin:8px 0;justify-content:flex-end}
+.cms-image-field img{height:120px;max-width:220px;background:#edf1ef}
+.cms-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}
+.cms-media-grid form{margin:0}
+.cms-preview{border:1px solid #d2dcd7;border-radius:14px;overflow:hidden;background:#f3f6f4;min-height:180px}
+.cms-preview main{padding:16px}
+.cms-preview .hero h1{font-size:clamp(24px,5vw,48px)}
+.cms-checkout{width:100%;display:block;min-width:0}
+@media(max-width:620px){
+ .cms-hero:has(>img),.cms-banner:has(>img){grid-template-columns:minmax(0,1fr)}
+ .cms-top nav,.cms-top nav button,.cms-card button{max-width:100%}
+ .cms-hero h1{font-size:clamp(30px,9vw,48px)}
+ .cms-fieldset{padding:8px}
+ .site-footer{padding:22px 5vw}
+}

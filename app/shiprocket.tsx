@@ -39,7 +39,7 @@ export function CarrierBooking({order,configured,refresh}:{order:Row,configured:
         <label>Delivery address<input name="address" required maxLength={190} defaultValue={order.address}/></label>
         <label>City<input name="city" required maxLength={30}/></label>
         <label>State<input name="state" required maxLength={50}/></label>
-        <label>Delivery PIN<input name="pincode" required inputMode="numeric" pattern="[1-9][0-9]{5}"/></label>
+        <label>Delivery PIN<input name="pincode" defaultValue={order.deliveryPin||""} required inputMode="numeric" pattern="[1-9][0-9]{5}"/></label>
         <label>Recipient email<input name="email" type="email" required maxLength={150} defaultValue={String(order.contact||"").includes("@")?order.contact:""}/></label>
         <label>Recipient phone<input name="phone" required inputMode="tel" pattern="[6-9][0-9]{9}" defaultValue={/^[6-9]\d{9}$/.test(order.contact||"")?order.contact:""}/></label>
         {([["length","Length (cm)",200],["breadth","Width (cm)",200],["height","Height (cm)",200],["weight","Weight (kg)",50]] as const).map(([key,label,max])=><label key={key}>{label}<input name={key} type="number" min=".01" max={max} step=".01" required/></label>)}

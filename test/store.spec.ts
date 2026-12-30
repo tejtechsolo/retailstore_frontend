@@ -368,3 +368,66 @@ test("mobile prepaid carrier quotes require an explicit booking confirmation",as
   page.once("dialog",dialog=>dialog.accept());await panel.getByRole("button",{name:"Book shipment"}).click();
   await expect(page.getByText(/AWB123/)).toBeVisible();expect(booked).toBe(true);await expect(page.getByRole("button",{name:"Cancelled",exact:true})).toHaveCount(0);await fits(page);
 });
+
+test("CMS mobile draft editing, explicit publication and dynamic branding",async({page})=>{
+  await page.setViewportSize({width:320,height:820});
+  const {fallbackSite}=await import("../app/site-types");
+  let published=fallbackSite(),draft=structuredClone(published),revision=0,publishedVersion:null|string=null;
+  await page.route("**/api/**",async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==="/api/cms/media")return route.fulfill({json:{items:[]}});
+    if(path==="/api/cms"){
+      if(route.request().method()==="GET")return route.fulfill({json:{draft,published,revision,publishedVersion,history:[],canPublish:true}});
+      const b=route.request().postDataJSON();expect(b.revision).toBe(revision);
+      if(b.action==="save"){draft=b.site;revision++;expect(draft.branding.name).toBe("Fresh Wholesale");expect(published.branding.name).toBe("Stock & Snack");}
+      else if(b.action==="publish"){published=structuredClone(draft);revision++;publishedVersion="00000000-0000-4000-8000-000000000077";}
+      return route.fulfill({json:{revision,publishedVersion}});
+    }
+    if(path==="/api/workspace")return route.fulfill({json:{role:"super_admin",name:"Owner",products:[item],entries:[],events:[],moves:[],staff:[],settings:{},site:published}});
+    return route.fulfill({json:{products:[item],site:published,siteVersion:publishedVersion}});
+  });
+  await page.goto("/#admin");
+  await page.getByLabel("Section").selectOption({label:"Website CMS"});
+  await page.getByRole("button",{name:"Branding",exact:true}).click();
+  await page.getByLabel("Website name",{exact:true}).fill("Fresh Wholesale");
+  await expect(page.getByRole("button",{name:"Publish website"})).toBeDisabled();
+  await page.getByRole("button",{name:"Save draft"}).click();
+  await expect(page.getByRole("status")).toContainText("Draft saved");
+  await expect(page.locator("header .site-brand")).toContainText("Stock & Snack");
+  await fits(page);
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Publish website"}).click();
+  await expect(page.locator("header .site-brand")).toContainText("Fresh Wholesale");
+  await page.locator("header").getByRole("link",{name:"Shop",exact:true}).click();
+  await expect(page.locator("header .site-brand")).toContainText("Fresh Wholesale");
+  await expect(page.getByRole("heading",{name:"From single pieces to full cases."})).toBeVisible();
+  await fits(page);
+});
+
+test("CMS shipping and coupon checkout uses verified server total on mobile",async({page})=>{
+ await page.setViewportSize({width:320,height:820});
+ const {fallbackSite}=await import("../app/site-types");const site=fallbackSite();site.shipping.enabled=true;site.couponEnabled=true;
+ const version="00000000-0000-4000-8000-000000000077";let placed=false;
+ await page.route("**/api/**",route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path==="/api/orders/estimate"){
+   expect(route.request().postDataJSON()).toMatchObject({pincode:"201001",coupon:"SAVE10",lines:[{sku:"CHIPS",pieces:2,cases:0}]});
+   return route.fulfill({json:{subtotal:1000,discount:100,shippingPaise:200,shippingTax:0,tax:0,total:1100,siteVersion:version}});
+  }
+  if(path==="/api/orders"){expect(route.request().postDataJSON()).toMatchObject({pincode:"201001",coupon:"SAVE10",siteVersion:version,expected:1100});placed=true;return route.fulfill({json:{number:"SS-CMS",status:"Pending",total:1100}})}
+  return route.fulfill({json:{products:[item],site,siteVersion:version,online:false}});
+ });
+ await page.goto("/");
+ await page.getByLabel("pieces",{exact:true}).fill("2");await page.getByRole("button",{name:/Review cart/}).click();
+ await page.getByLabel("Name",{exact:true}).fill("Customer");await page.getByLabel("Phone or email").fill("customer@example.invalid");await page.getByLabel("Delivery address").fill("Example");
+ await page.getByLabel("Delivery PIN",{exact:true}).fill("201001");await page.getByLabel("Coupon code").fill("SAVE10");
+ await expect(page.getByRole("button",{name:/Place order/})).toBeDisabled();
+ await page.getByRole("button",{name:"Check total"}).click();await expect(page.getByRole("status")).toContainText("Total");await fits(page);
+ await page.getByRole("button",{name:/Place order/}).click();await expect(page.getByText(/SS-CMS/)).toBeVisible();expect(placed).toBe(true);
+});
+
+test("maintenance content hides catalog and preserves staff navigation",async({page})=>{
+ const {fallbackSite}=await import("../app/site-types");const site=fallbackSite();site.controls.maintenance=true;site.controls.maintenanceMessage="Warehouse service resumes tomorrow";
+ await page.route("**/api/**",route=>route.fulfill({json:{products:[item],site}}));
+ await page.goto("/");await expect(page.getByText("Warehouse service resumes tomorrow")).toBeVisible();await expect(page.getByText(item.name,{exact:true})).toHaveCount(0);await expect(page.getByRole("link",{name:"Staff",exact:true})).toBeVisible();
+});
