@@ -1,4 +1,5 @@
 "use client";
+import { Activation } from "./activation";
 import { AuditHistory, StaffReset } from "./audit";
 import { Shopper, Pricing } from "./shopper";
 import { Quotations, Fulfilment } from "./fulfilment";
@@ -1388,6 +1389,7 @@ export default function Home() {
                     </>
                   )}
                   {tab === "Settings" && (
+                    <>
                     <form
                       onSubmit={(e) => {
                         const f = form(e);
@@ -1425,6 +1427,8 @@ export default function Home() {
                       </label>
                       <button>Save settings</button>
                     </form>
+                    <Activation/>
+                    </>
                   )}
                   {tab==="Audit"&&<AuditHistory root={root}/>}
                   {tab==="Movements" && (

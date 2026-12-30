@@ -277,3 +277,21 @@ test("signed customer wishlist uses account storage and audit panel verifies int
   await expect(page.getByText("Signed sequence 1")).toBeVisible();
   await fits(page);
 });
+
+test("mobile super admin sees connection outcomes without provider credentials",async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  await page.route("**/api/**",route=>{
+    if(route.request().url().endsWith("/integrations/check")){
+      expect(route.request().method()).toBe("POST");
+      return route.fulfill({json:{database:"connected",smtp:"authenticated",razorpay:"not_configured",paymentMode:"test",shipment:"signature_configured"}});
+    }
+    return route.fulfill({json:{role:"super_admin",name:"Owner",products:[],entries:[],events:[],moves:[],staff:[],settings:{}}});
+  });
+  await page.goto("/#admin");
+  await page.getByLabel("Section").selectOption({label:"Settings"});
+  await page.getByRole("button",{name:"Check connections"}).click();
+  await expect(page.getByText("Email SMTP: Authentication passed")).toBeVisible();
+  await expect(page.getByText("Payment mode: test")).toBeVisible();
+  await expect(page.getByText("Courier webhook: Signing configured; delivery not verified")).toBeVisible();
+  await fits(page);
+});

@@ -55,3 +55,6 @@ Created isolated Vercel frontend and backend staging projects in the owner team 
 
 ## December 30 CI access correction
 Backend is private. Public frontend workflow now runs only its own import, build, proxy and browser fixture checks. The combined Next.js/Express/MongoDB regression is owned by the private backend workflow, with the public frontend revision pinned there. No private repository token is required in the public workflow.
+
+## Activation verification
+Super Admin Settings has an explicit integration check, reporting database, SMTP authentication, payment key authentication and courier signature configuration. It does not create payments or send mail, and does not imply delivery or carrier booking was tested.
