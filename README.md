@@ -5,3 +5,6 @@ Open /#admin, use the provisioned staff credentials and scan the authenticator s
 
 ## Deployment readiness
 Use a dedicated Next.js process on loopback and a separate loopback API process. Set API_ORIGIN to the private backend address at build time and expose only the Next.js HTTPS domain through your reverse proxy. Use the matching WEB_ORIGIN in the backend and preserve the request bytes for signed webhooks. Never publish the API or MongoDB port publicly. Use Node 24. See the backend repository README for provisioning, recovery, refund and courier integration settings. Build and smoke-test both matching development revisions in a staging environment first.
+
+## Vercel
+Use a separate staging Vercel project with Next.js auto-detection, Node 24, and development as its deployment branch. Set API_ORIGIN to the exact HTTPS backend alias and API_PROXY_SECRET to the same private key as the API project. Do not prefix either secret with NEXT_PUBLIC. Requests go through the server-side /api route; cookies and signed provider bytes are forwarded unchanged. Verify staging protection allows callbacks only as required by the provider; route protection and webhook signatures are independent. See the backend README for deployment acceptance.

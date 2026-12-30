@@ -19,12 +19,13 @@ jobs:
       - run: npm ci
       - run: node --test test/import.mjs
       - run: npm run build
+      - run: node --test test/proxy.mjs
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - uses: actions/checkout@v4
         with:
           repository: tejtechsolo/retailstore_backend
-          ref: 6bb963363cbd071e4ad041cccb9823a66abb9f3c
+          ref: 89e335ad13bea083a8941de4df4282649e2e1f65
           path: integration-api
           persist-credentials: false
       - run: npm ci --ignore-scripts --prefix integration-api

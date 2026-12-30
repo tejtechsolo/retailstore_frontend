@@ -46,3 +46,6 @@ Account wishlist sync uses the separate customer session and keeps the guest bro
 
 ## December 26 verified release candidate
 GitHub Actions run 51961406545 passed all 11 Chromium fixture tests, two import tests, and the combined Next.js, Express and MongoDB workflow at 5e67cfe. The backend separately passed all 17 tests at a83e3f3. The integration workflow is repinned to backend 6bb9633. Deployment and real-device/provider acceptance are not yet performed.
+
+## December 30 Vercel staging preparation
+Replaced static external rewrite with a Node.js route handler for same-origin API forwarding. It limits inbound bodies to the API's size limit, forwards only needed headers, overwrites browser-supplied proxy credentials, preserves exact webhook bytes and multiple cookies, and avoids caching and upstream redirects. Vercel supplies the verified client IP to the authenticated proxy. Added independent proxy regression and Node 24 engine pin. Actual project/domain and real provider acceptance are pending.
