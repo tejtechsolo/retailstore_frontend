@@ -52,3 +52,6 @@ Replaced static external rewrite with a Node.js route handler for same-origin AP
 
 ## December 30 staging activation
 Created isolated Vercel frontend and backend staging projects in the owner team with Node 24 and Mumbai functions. Staging deployments use development revisions and platform protection. Added a server-only backend automation bypass header and regression check for spoofed bypass requests. Dedicated database, real provider credentials and launch acceptance are pending. No live payment or main branch changes.
+
+## December 30 CI access correction
+Backend is private. Public frontend workflow now runs only its own import, build, proxy and browser fixture checks. The combined Next.js/Express/MongoDB regression is owned by the private backend workflow, with the public frontend revision pinned there. No private repository token is required in the public workflow.
