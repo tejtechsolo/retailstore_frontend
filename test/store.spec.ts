@@ -343,3 +343,28 @@ test("super admin confirms SMTP delivery before enabling mail security",async({p
   await page.getByLabel("Section").selectOption({label:"Settings"});await expect(page.getByRole("checkbox",{name:/Email verification/})).toBeEnabled();
   await fits(page);
 });
+
+test("mobile prepaid carrier quotes require an explicit booking confirmation",async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  let booked=false;
+  const id="a".repeat(24),updatedAt="2026-12-30T00:00:00.000Z",quoteId="00000000-0000-4000-8000-000000000000";
+  await page.route("**/api/**",route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith("/shiprocket/quote")){
+      expect(route.request().postDataJSON()).toMatchObject({id,version:updatedAt,parcel:{weight:1,pincode:"110001",pickupPincode:"201001"}});
+      return route.fulfill({json:{quoteId,expires:Date.now()+600000,bookingEnabled:true,options:[{courierId:4,name:"Courier",paise:4200,eta:"2 days"}]}});
+    }
+    if(path.endsWith("/shiprocket/book")){
+      expect(route.request().postDataJSON()).toEqual({id,version:updatedAt,quoteId,courierId:4,confirm:true});booked=true;
+      return route.fulfill({json:{booking:{state:"booked"}}});
+    }
+    return route.fulfill({json:{role:"super_admin",name:"Owner",products:[],events:[],moves:[],staff:[],settings:{},shiprocket:true,entries:[{kind:"order",_id:id,updatedAt,data:{number:"SS-1",name:"Test Customer",contact:"customer@example.invalid",address:"Example warehouse",status:"Confirmed",paid:10000,total:10000,lines:[],...(booked?{courierBooking:{state:"booked",reference:"SSABC"},shipment:{carrier:"Courier",tracking:"AWB123",deliveryStatus:"Booked"}}:{})}}]}});
+  });
+  await page.goto("/#admin");await page.getByLabel("Section").selectOption({label:"Orders"});await page.getByText("Shiprocket delivery",{exact:true}).click();
+  const panel=page.locator("details").filter({hasText:"Shiprocket delivery"});
+  for(const [label,value] of Object.entries({"Pickup location code":"Primary","Pickup PIN":"201001","City":"Delhi","State":"Delhi","Delivery PIN":"110001","Recipient phone":"9876543210","Length (cm)":"20","Width (cm)":"10","Height (cm)":"5","Weight (kg)":"1"}))await panel.getByLabel(label,{exact:true}).fill(value);
+  await panel.getByRole("button",{name:"Get shipping rates"}).click();await panel.getByLabel("Select courier").selectOption("4");
+  expect(booked).toBe(false);await fits(page);
+  page.once("dialog",dialog=>dialog.accept());await panel.getByRole("button",{name:"Book shipment"}).click();
+  await expect(page.getByText(/AWB123/)).toBeVisible();expect(booked).toBe(true);await expect(page.getByRole("button",{name:"Cancelled",exact:true})).toHaveCount(0);await fits(page);
+});

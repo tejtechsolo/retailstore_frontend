@@ -17,3 +17,6 @@ Super Admin → Integrations exposes write-only Razorpay and courier signing cre
 
 
 For SMTP, set SMTP_URL and SMTP_FROM privately in Vercel backend settings. In Super Admin → Integrations, send a delivery test and enter the code received at the registered owner mailbox. Only then enable staff email OTP from Settings. Customer email sign-in is enabled once delivery is confirmed. If credentials change in Vercel, confirm delivery again.
+
+### Optional carrier integration
+The Orders panel shows Shiprocket delivery for eligible confirmed prepaid orders when the backend has configured credentials. Verify recipient and pickup details, quote the packed parcel, explicitly confirm the potentially chargeable booking, and mark dispatched only at physical handoff. Super Admin can configure the dedicated API user and channel under Integrations. Use Refresh carrier status / reconcile after a lost response. Manage pickup, label, multi-parcel and COD operations in the carrier portal or manual workflow. Live provider setup is separate.

@@ -65,3 +65,8 @@ Added Super Admin-only Integrations sidebar route with write-only credential fie
 
 ## December 30 verified email delivery UI
 Integrations has a separate SMTP delivery confirmation flow. Only a Super Admin can request the code to the registered mailbox. Settings blocks initial email OTP enablement until proof succeeds. Storefront customer email sign-in remains unavailable until delivery proof. Mobile fixture covers the settings lock and successful proof. Real email delivery remains to be verified after the owner sets SMTP in Vercel.
+
+## Carrier booking development
+Orders now include optional Shiprocket rate quote, explicit booking confirmation, booking reference/state, and provider reconciliation UI for confirmed prepaid parcels. The existing manual shipment form remains available; carrier-booked tracking cannot be replaced and cancellation requires provider reconciliation. Super Admin Integrations supports write-only Shiprocket credentials. Mobile fixture checks quote and explicit booking confirmation. External booking remains disabled until merchant acceptance; no live provider credentials used.
+
+Verification: Next.js production build and TypeScript validation passed locally. Local Chromium executable is unavailable, so the new fixture and full browser regression require the GitHub Actions run; do not mark them passed until it reports success.

@@ -4,15 +4,16 @@ import {api,type Row} from "./data";
 import {Activation} from "./activation";
 import {EmailDelivery} from "./email-delivery";
 
-type Group="razorpay"|"courier";
+type Group="razorpay"|"courier"|"shiprocket";
 type Source="environment"|"encrypted"|"disabled";
 const groups:Record<Group,{title:string,description:string,fields:[string,string][]}>={
   razorpay:{title:"Razorpay",description:"Payment gateway credentials and signed payment notifications.",fields:[["RAZORPAY_KEY_ID","Key ID"],["RAZORPAY_KEY_SECRET","Key secret"],["RAZORPAY_WEBHOOK_SECRET","Webhook signing secret"]]},
-  courier:{title:"Courier webhook",description:"Signing secret for the authenticated courier-status adapter. Carrier onboarding and booking remain separate.",fields:[["SHIPMENT_WEBHOOK_SECRET","Webhook signing secret"]]},
+  shiprocket:{title:"Shiprocket",description:"Optional domestic parcel booking using a dedicated API user and channel. Booking must also be enabled on the backend deployment.",fields:[["SHIPROCKET_EMAIL","API user email"],["SHIPROCKET_PASSWORD","API user password"],["SHIPROCKET_CHANNEL_ID","Channel ID"]]},
+  courier:{title:"Courier webhook",description:"Signing secret for the authenticated courier-status adapter. For external carriers and signed tracking updates.",fields:[["SHIPMENT_WEBHOOK_SECRET","Webhook signing secret"]]},
 };
 const sourceLabels:Record<Source,string>={environment:"Vercel / environment defaults",encrypted:"Encrypted admin override",disabled:"Disabled"};
 function ProviderForm({group,settings,onSaved}: {group:Group,settings:Row,onSaved:(value:Row)=>void}){
-  const item=groups[group], current=settings[`${group}Source`] as Source;
+  const item=groups[group], current=(settings[`${group}Source`]||"environment") as Source;
   const [source,setSource]=useState<Source>(current),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
   const locked=group==="razorpay"&&settings.paymentLocked;
   async function submit(e:React.FormEvent<HTMLFormElement>){

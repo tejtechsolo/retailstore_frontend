@@ -15,7 +15,7 @@ export function Fulfilment({
           {x.shipment.carrier} · {x.shipment.tracking} {x.shipment.deliveryStatus||""}
         </p>
       )}
-      {["Confirmed", "Shipped"].includes(x.status) && (
+      {["Confirmed", "Shipped"].includes(x.status) && (!x.courierBooking||x.courierBooking.state==="booked") && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -25,17 +25,18 @@ export function Fulfilment({
         >
           <label>
             Carrier
-            <input name="carrier" required defaultValue={x.shipment?.carrier} />
+            <input name="carrier" required readOnly={!!x.courierBooking} defaultValue={x.shipment?.carrier} />
           </label>
           <label>
             Tracking number
             <input
               name="tracking"
+              readOnly={!!x.courierBooking}
               required
               defaultValue={x.shipment?.tracking}
             />
           </label>
-          <button>{x.shipment ? "Update tracking" : "Mark shipped"}</button>
+          <button>{x.status==="Confirmed" ? "Mark shipped" : "Update tracking"}</button>
         </form>
       )}
       {x.credited > 0 && (

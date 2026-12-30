@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {api, type Row} from "./data";
 
-const labels:Record<string,string>={database:"MongoDB",smtp:"Email SMTP",razorpay:"Razorpay",shipment:"Courier webhook"};
+const labels:Record<string,string>={database:"MongoDB",smtp:"Email SMTP",razorpay:"Razorpay",shipment:"Courier webhook",shiprocket:"Shiprocket API"};
 const statuses:Record<string,string>={connected:"Connected",authenticated:"Authentication passed",not_configured:"Not configured",invalid_configuration:"Invalid configuration",failed:"Connection failed",signature_configured:"Signing configured; delivery not verified"};
 export function Activation(){
   const [result,setResult]=useState<Row|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");

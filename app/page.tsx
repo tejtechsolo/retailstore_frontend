@@ -3,6 +3,7 @@ import { IntegrationSettings } from "./integrations";
 import { AuditHistory, StaffReset } from "./audit";
 import { Shopper, Pricing } from "./shopper";
 import { Quotations, Fulfilment } from "./fulfilment";
+import {CarrierBooking} from "./shiprocket";
 import { Images } from "./images";
 import { Warehouse } from "./warehouses";
 import { Customers, SupplierPayment } from "./accounts";
@@ -1179,6 +1180,7 @@ export default function Home() {
                                   <button>Record completed refund</button>
                                 </form>
                               )}
+                              {manager&&<CarrierBooking order={x} configured={!!data.shiprocket} refresh={()=>load(true)}/>}
                               <Fulfilment
                                 key={x.id + x.status}
                                 order={x}
@@ -1194,7 +1196,7 @@ export default function Home() {
                                     Delivered: ["Returned"],
                                   } as Row
                                 )[x.status] || []
-                              ).map((s: string) => status(x, s))}
+                              ).filter((s:string)=>s!=="Cancelled"||!x.courierBooking||x.courierBooking.state==="cancelled").map((s: string) => status(x, s))}
                             </div>
                             {!["Cancelled", "Returned"].includes(x.status) &&
                               !x.gatewayOrder &&
