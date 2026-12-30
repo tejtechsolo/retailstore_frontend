@@ -8,3 +8,5 @@ Use a dedicated Next.js process on loopback and a separate loopback API process.
 
 ## Vercel
 Use a separate staging Vercel project with Next.js auto-detection, Node 24, and development as its deployment branch. Set API_ORIGIN to the exact HTTPS backend alias and API_PROXY_SECRET to the same private key as the API project. Do not prefix either secret with NEXT_PUBLIC. Requests go through the server-side /api route; cookies and signed provider bytes are forwarded unchanged. Verify staging protection allows callbacks only as required by the provider; route protection and webhook signatures are independent. See the backend README for deployment acceptance.
+
+For Vercel Authentication on the backend, privately configure API_PROTECTION_BYPASS in the frontend project only, using a newly generated backend-scoped automation bypass. Never expose it to a browser or use it as a replacement for API_PROXY_SECRET.

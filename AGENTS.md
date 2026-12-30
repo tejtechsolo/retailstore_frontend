@@ -49,3 +49,6 @@ GitHub Actions run 51961406545 passed all 11 Chromium fixture tests, two import 
 
 ## December 30 Vercel staging preparation
 Replaced static external rewrite with a Node.js route handler for same-origin API forwarding. It limits inbound bodies to the API's size limit, forwards only needed headers, overwrites browser-supplied proxy credentials, preserves exact webhook bytes and multiple cookies, and avoids caching and upstream redirects. Vercel supplies the verified client IP to the authenticated proxy. Added independent proxy regression and Node 24 engine pin. Actual project/domain and real provider acceptance are pending.
+
+## December 30 staging activation
+Created isolated Vercel frontend and backend staging projects in the owner team with Node 24 and Mumbai functions. Staging deployments use development revisions and platform protection. Added a server-only backend automation bypass header and regression check for spoofed bypass requests. Dedicated database, real provider credentials and launch acceptance are pending. No live payment or main branch changes.

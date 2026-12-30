@@ -27,6 +27,9 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
       if (value) headers.set(key, value);
     }
     if (secret) headers.set("x-stock-proxy-secret", secret);
+    // Backend Vercel Authentication stays enabled. Only the server supplies its automation bypass.
+    const protectionBypass = process.env.API_PROTECTION_BYPASS;
+    if (protectionBypass) headers.set("x-vercel-protection-bypass", protectionBypass);
     // On Vercel this header is overwritten by the platform, not supplied by the visitor.
     const ip = process.env.VERCEL ? request.headers.get("x-vercel-forwarded-for") : null;
     if (ip && isIP(ip)) headers.set("x-stock-client-ip", ip);
