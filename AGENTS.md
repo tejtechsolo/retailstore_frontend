@@ -61,3 +61,7 @@ Super Admin Settings has an explicit integration check, reporting database, SMTP
 
 ## Dynamic integration settings (December 30)
 Added Super Admin-only Integrations sidebar route with write-only credential fields, environment-default/encrypted/disabled states, password and fresh authenticator confirmation, masked configuration, connection checks. MongoDB and SMTP stay in Vercel. Test payment mode is deployment locked; provider account migration requires reconciliation. No actual provider credentials are embedded in the frontend.
+
+
+## December 30 verified email delivery UI
+Integrations has a separate SMTP delivery confirmation flow. Only a Super Admin can request the code to the registered mailbox. Settings blocks initial email OTP enablement until proof succeeds. Storefront customer email sign-in remains unavailable until delivery proof. Mobile fixture covers the settings lock and successful proof. Real email delivery remains to be verified after the owner sets SMTP in Vercel.

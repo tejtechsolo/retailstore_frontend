@@ -322,3 +322,24 @@ test("super admin can save a write-only courier credential from mobile",async({p
   await expect(courier.getByLabel("Confirm your password")).toHaveValue("");
   await fits(page);
 });
+
+test("super admin confirms SMTP delivery before enabling mail security",async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  let confirmed=false,sent=false;
+  await page.route("**/api/**",route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==="/api/integrations/smtp/send"){sent=true;return route.fulfill({json:{ok:true}})}
+    if(path==="/api/integrations/smtp/verify"){expect(route.request().postDataJSON()).toEqual({code:"123456"});expect(sent).toBe(true);confirmed=true;return route.fulfill({json:{configured:true,verified:true,verifiedAt:"2026-12-30T01:00:00Z",pending:false}})}
+    if(path==="/api/integrations/smtp")return route.fulfill({json:{configured:true,verified:confirmed,pending:sent&&!confirmed}});
+    if(path==="/api/integrations")return route.fulfill({json:{revision:0,storageReady:true,paymentMode:"test",paymentLocked:false,razorpaySource:"environment",courierSource:"disabled",razorpayFields:{},courierFields:{}}});
+    return route.fulfill({json:{role:"super_admin",name:"Owner",products:[],entries:[],events:[],moves:[],staff:[],settings:{company:"QA"},mailReady:true,mailVerified:confirmed}});
+  });
+  await page.goto("/#admin");await page.getByLabel("Section").selectOption({label:"Settings"});await expect(page.getByRole("checkbox",{name:/Email verification/})).toBeDisabled();
+  await page.getByLabel("Section").selectOption({label:"Integrations"});
+  const panel=page.getByRole("region",{name:"Email delivery verification"});
+  await panel.getByRole("button",{name:"Send delivery test"}).click();
+  await panel.getByLabel("Delivery confirmation code").fill("123456");await panel.getByRole("button",{name:"Confirm delivery"}).click();
+  await expect(panel.getByText("Delivery verified",{exact:true})).toBeVisible();
+  await page.getByLabel("Section").selectOption({label:"Settings"});await expect(page.getByRole("checkbox",{name:/Email verification/})).toBeEnabled();
+  await fits(page);
+});

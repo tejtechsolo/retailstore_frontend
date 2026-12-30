@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {api,type Row} from "./data";
 import {Activation} from "./activation";
+import {EmailDelivery} from "./email-delivery";
 
 type Group="razorpay"|"courier";
 type Source="environment"|"encrypted"|"disabled";
@@ -37,7 +38,7 @@ function ProviderForm({group,settings,onSaved}: {group:Group,settings:Row,onSave
     <p role="status">{message}</p>
   </section>
 }
-export function IntegrationSettings(){
+export function IntegrationSettings({onMailVerified}:{onMailVerified:()=>void}){
   const [settings,setSettings]=useState<Row|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState("");
   async function refresh(){setError("");try{setSettings(await api("integrations"))}catch(e){setError((e as Error).message)}}
   useEffect(()=>{void refresh()},[]);
@@ -47,6 +48,7 @@ export function IntegrationSettings(){
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <button type="button" onClick={()=>void refresh()}>Refresh settings</button></section>
     {settings&&(<>{(Object.keys(groups) as Group[]).map(group=><ProviderForm key={`${group}-${settings.revision}`} group={group} settings={settings} onSaved={value=>{setSettings(value);setNotice("Integration saved. Run the connection check before using it.")}}/>)}</>)}
+    <EmailDelivery onVerified={onMailVerified}/>
     <Activation/>
   </>
 }

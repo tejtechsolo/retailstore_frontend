@@ -1418,18 +1418,18 @@ export default function Home() {
                           type="checkbox"
                           name="emailOtpEnabled"
                           disabled={
-                            !data.mailReady && !data.settings.emailOtpEnabled
+                            !data.mailVerified && !data.settings.emailOtpEnabled
                           }
                           defaultChecked={data.settings.emailOtpEnabled}
                         />{" "}
                         Email verification before authenticator{" "}
-                        {data.mailReady ? "" : "· SMTP unavailable"}
+                        {data.mailVerified ? "" : data.mailReady ? "· Confirm delivery in Integrations" : "· SMTP unavailable"}
                       </label>
                       <button>Save settings</button>
                     </form>
                     </>
                   )}
-                  {tab==="Integrations"&&root&&<IntegrationSettings/>}
+                  {tab==="Integrations"&&root&&<IntegrationSettings onMailVerified={()=>void run(()=>load(true))}/>}
                   {tab==="Audit"&&<AuditHistory root={root}/>}
                   {tab==="Movements" && (
                     <>
