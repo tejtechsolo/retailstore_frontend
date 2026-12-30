@@ -1,5 +1,5 @@
 "use client";
-import { Activation } from "./activation";
+import { IntegrationSettings } from "./integrations";
 import { AuditHistory, StaffReset } from "./audit";
 import { Shopper, Pricing } from "./shopper";
 import { Quotations, Fulfilment } from "./fulfilment";
@@ -109,7 +109,7 @@ export default function Home() {
         "Orders",
         "Customers",
         "Reports",
-        ...(root ? ["Staff", "Settings"] : []),
+        ...(root ? ["Staff", "Settings", "Integrations"] : []),
       ];
   async function run(fn: () => Promise<any>) {
     if (busy) return;
@@ -1427,9 +1427,9 @@ export default function Home() {
                       </label>
                       <button>Save settings</button>
                     </form>
-                    <Activation/>
                     </>
                   )}
+                  {tab==="Integrations"&&root&&<IntegrationSettings/>}
                   {tab==="Audit"&&<AuditHistory root={root}/>}
                   {tab==="Movements" && (
                     <>

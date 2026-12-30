@@ -12,3 +12,5 @@ Use a separate staging Vercel project with Next.js auto-detection, Node 24, and 
 For Vercel Authentication on the backend, privately configure API_PROTECTION_BYPASS in the frontend project only, using a newly generated backend-scoped automation bypass. Never expose it to a browser or use it as a replacement for API_PROXY_SECRET.
 
 Super Admin Settings includes a **Check connections** action. This reports authenticated connection checks with no email or payment creation; the courier signature field is configuration only. The complete browser/database regression runs in the private backend repository using the pinned frontend revision. The public workflow uses fixtures and does not request access to private source.
+
+Super Admin → Integrations exposes write-only Razorpay and courier signing credentials with environment fallback, encrypted override or disabled state. Configure the backend encryption master key in Vercel first. MongoDB and SMTP stay in Vercel. Never paste provider keys into chat or public configuration. Confirm updates with a fresh authenticator code and password; actual provider test deliveries remain separate.

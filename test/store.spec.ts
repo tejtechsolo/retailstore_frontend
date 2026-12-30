@@ -281,6 +281,7 @@ test("signed customer wishlist uses account storage and audit panel verifies int
 test("mobile super admin sees connection outcomes without provider credentials",async({page})=>{
   await page.setViewportSize({width:320,height:740});
   await page.route("**/api/**",route=>{
+    if(route.request().url().endsWith("/integrations") && route.request().method()==="GET") return route.fulfill({json:{revision:0,storageReady:true,paymentMode:"test",paymentLocked:false,razorpaySource:"environment",courierSource:"disabled",razorpayFields:{},courierFields:{}}});
     if(route.request().url().endsWith("/integrations/check")){
       expect(route.request().method()).toBe("POST");
       return route.fulfill({json:{database:"connected",smtp:"authenticated",razorpay:"not_configured",paymentMode:"test",shipment:"signature_configured"}});
@@ -288,10 +289,36 @@ test("mobile super admin sees connection outcomes without provider credentials",
     return route.fulfill({json:{role:"super_admin",name:"Owner",products:[],entries:[],events:[],moves:[],staff:[],settings:{}}});
   });
   await page.goto("/#admin");
-  await page.getByLabel("Section").selectOption({label:"Settings"});
+  await page.getByLabel("Section").selectOption({label:"Integrations"});
   await page.getByRole("button",{name:"Check connections"}).click();
   await expect(page.getByText("Email SMTP: Authentication passed")).toBeVisible();
-  await expect(page.getByText("Payment mode: test")).toBeVisible();
+  await expect(page.getByText("Payment mode: test",{exact:true})).toBeVisible();
   await expect(page.getByText("Courier webhook: Signing configured; delivery not verified")).toBeVisible();
+  await fits(page);
+});
+
+
+test("super admin can save a write-only courier credential from mobile",async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  const secret="test-only-secret-"+"x".repeat(24);let submitted:any;
+  const snapshot={revision:0,storageReady:true,paymentMode:"test",paymentLocked:false,razorpaySource:"environment",courierSource:"environment",razorpayFields:{},courierFields:{SHIPMENT_WEBHOOK_SECRET:false}};
+  await page.route("**/api/**",route=>{
+    if(route.request().url().endsWith("/integrations")){
+      if(route.request().method()==="GET")return route.fulfill({json:snapshot});
+      submitted=route.request().postDataJSON();return route.fulfill({json:{...snapshot,revision:1,courierSource:"encrypted",courierFields:{SHIPMENT_WEBHOOK_SECRET:true}}});
+    }
+    return route.fulfill({json:{role:"super_admin",name:"Owner",products:[],entries:[],events:[],moves:[],staff:[],settings:{}}});
+  });
+  await page.goto("/#admin");await page.getByLabel("Section").selectOption({label:"Integrations"});
+  const courier=page.getByRole("region",{name:"Courier webhook",exact:true});
+  await courier.getByLabel("Configuration source").selectOption("encrypted");
+  await courier.getByLabel(/Webhook signing secret/).fill(secret);
+  await courier.getByLabel("Confirm your password").fill("test-operator-password");
+  await courier.getByLabel("New authenticator code").fill("123456");
+  await courier.getByRole("button",{name:"Save integration"}).click();
+  await expect(courier.getByText("Encrypted admin override")).toBeVisible();
+  expect(submitted).toMatchObject({group:"courier",source:"encrypted",revision:0,values:{SHIPMENT_WEBHOOK_SECRET:secret},code:"123456"});
+  await expect(courier.getByLabel(/Webhook signing secret/)).toHaveValue("");
+  await expect(courier.getByLabel("Confirm your password")).toHaveValue("");
   await fits(page);
 });

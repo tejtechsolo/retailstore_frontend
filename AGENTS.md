@@ -58,3 +58,6 @@ Backend is private. Public frontend workflow now runs only its own import, build
 
 ## Activation verification
 Super Admin Settings has an explicit integration check, reporting database, SMTP authentication, payment key authentication and courier signature configuration. It does not create payments or send mail, and does not imply delivery or carrier booking was tested.
+
+## Dynamic integration settings (December 30)
+Added Super Admin-only Integrations sidebar route with write-only credential fields, environment-default/encrypted/disabled states, password and fresh authenticator confirmation, masked configuration, connection checks. MongoDB and SMTP stay in Vercel. Test payment mode is deployment locked; provider account migration requires reconciliation. No actual provider credentials are embedded in the frontend.
